@@ -1,10 +1,5 @@
 // Visual markers only. The existing distance wallet owns all coin awards.
 (() => {
-  const folder = new URL('.', document.currentScript.src);
-  const art = {
-    gold: new URL('coin-gold.png', folder).href,
-    purple: new URL('coin-purple.png', folder).href
-  };
   let map, route, target, burst, timer, lastAt, lastKm;
 
   function clear() {
@@ -18,13 +13,15 @@
     const element = document.createElement('div');
     element.className = 'sfre-coin-marker';
     const label = document.createElement('span');
-    const img = document.createElement('img');
-    img.src = art.gold;
-    img.alt = '';
-    element.append(label, img);
+    label.className = 'sfre-coin-label';
+    const icon = document.createElement('span');
+    icon.className = 'sfre-coin-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = '🪙';
+    element.append(label, icon);
     // The centre of the coin sits on the route. The label floats above it.
     const marker = new maplibregl.Marker({element, anchor:'bottom', offset:[0,16]});
-    return {marker, element, label, img};
+    return {marker, element, label};
   }
   function show(mapInstance, course, step) {
     clear();
@@ -53,7 +50,7 @@
     clearTimeout(timer);
     burst?.marker.remove();
     burst = pin();
-    burst.img.src = row.special ? art.purple : art.gold;
+    if (row.special) burst.element.classList.add('sfre-coin-special');
     burst.label.textContent = '+' + row.amount + ' C';
     burst.element.classList.add('sfre-coin-collected');
     burst.marker.setLngLat(point).addTo(map);
