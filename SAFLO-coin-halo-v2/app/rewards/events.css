@@ -1,0 +1,51 @@
+#sfre-panel,#sfre-summary {margin:0 0 10px;padding:8px 12px;border-radius:14px;background:var(--card-2);font-size:12px;line-height:1.45}
+#sfre-panel header {display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#sfre-earned,#sfre-notice,#sfre-list {color:#ffd36b}
+#sfre-panel #sfre-notice.sfre-special,#sfre-list .sfre-special {color:#d3a8ff}
+#sfre-progress {display:block;width:100%;height:4px;margin:5px 0;accent-color:var(--lime)}
+#sfre-notice:not(:empty) {margin-left:6px;font-weight:750}
+#sfre-list {max-height:7em;overflow:auto;margin:6px 0;padding-left:1.2em}
+#sfre-summary summary,#sfre-retry {cursor:pointer}
+#sfre-retry {padding:8px;color:var(--lime)}
+#sfre-problem {color:#ffd36b}
+#done .sheet:has(#sfre-summary:not([hidden])) {max-height:90dvh;overflow-y:auto}
+
+.sfre-coin-marker {display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;z-index:2}
+
+.sfre-coin-label {
+  position:relative; z-index:1; font:700 12px/17px system-ui,sans-serif;
+  color:white; background:#171a20; border:1px solid #747783;
+  border-radius:5px; padding:0 5px; white-space:nowrap;
+}
+.sfre-coin-icon {
+  position:relative; isolation:isolate; display:grid; place-items:center;
+  width:32px; height:32px; font-size:26px; line-height:1;
+}
+.sfre-coin-collected {z-index:3; --sfre-halo:255,194,83}
+.sfre-coin-collected.sfre-coin-special {--sfre-halo:198,151,255}
+.sfre-coin-collected .sfre-coin-icon {
+  animation:sfre-coin-pop 1s ease-out both;
+}
+.sfre-coin-collected .sfre-coin-icon::before {
+  content:""; position:absolute; inset:-13px; z-index:-1; border-radius:50%;
+  background:radial-gradient(circle, rgba(var(--sfre-halo),.58) 0%,
+    rgba(var(--sfre-halo),.34) 38%, rgba(var(--sfre-halo),0) 72%);
+  animation:sfre-coin-glow 1.1s ease-out both;
+}
+@keyframes sfre-coin-pop {
+  0% {transform:scale(.94)}
+  32% {transform:scale(1.22)}
+  67% {transform:scale(.99)}
+  100% {transform:scale(1)}
+}
+@keyframes sfre-coin-glow {
+  0% {opacity:0; transform:scale(.72)}
+  28% {opacity:1; transform:scale(.96)}
+  100% {opacity:0; transform:scale(1.24)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .sfre-coin-collected .sfre-coin-icon,
+  .sfre-coin-collected .sfre-coin-icon::before {animation:none}
+}
+
+.sfre-coin-collected.sfre-coin-special .sfre-coin-label {color:#d3a8ff}
