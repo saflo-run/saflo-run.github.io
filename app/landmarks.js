@@ -3,7 +3,7 @@
  *
  * 10종류: 필수 6 (역 · 강/하천 · 다리 · 공원 · 큰 병원 · 대학교/시청·구청) + 선택 4 (경기장 · 명소/박물관 · 산 · 백화점/쇼핑몰)
  * 데이터: 배경지도와 같은 OpenFreeMap(OpenStreetMap) 타일 + 다리 위치 파일(../safety/bridges.geojson, OSM)
- * 모양: 흰 글씨 + 검은 테두리 + 종류별 아이콘. 낮/밤 테마가 바뀌어도 그대로 (소스 이름을 sf- 로 시작해 테마 변경에서 제외됨)
+ * 모양: 종류별 색 동그라미 배지(흰 그림) + 은은한 색 글씨. 덜 중요한 곳은 아이콘만 먼저, 이름은 확대하면. 낮/밤 테마가 바뀌어도 그대로 (소스 이름을 sf- 로 시작해 테마 변경에서 제외됨)
  */
 window.LandmarkLayer = (() => {
   const TILES = "https://tiles.openfreemap.org/planet";
@@ -13,12 +13,25 @@ window.LandmarkLayer = (() => {
   const has = (word) => ["in", word, ["coalesce", ["get", "name"], ""]];
   const any = (...words) => ["any", ...words.map(has)];
 
-  // 아이콘: [이모지, 테두리 색]
+  // 아이콘: [색, 흰 그림(SVG path, 24칸 기준)] — 이모지 대신 작고 단정한 동그라미 배지
   const ICONS = {
-    station: ["🚇", "#4dabf7"], river: ["🌊", "#74c0fc"], bridge: ["🌉", "#ced4da"], park: ["🌳", "#51cf66"],
-    hospital: ["🏥", "#ff6b6b"], college: ["🎓", "#cc5de8"], townhall: ["🏛", "#ffd43b"], stadium: ["🏟", "#ff922b"],
-    sight: ["📍", "#f783ac"], peak: ["⛰", "#a9e34b"], mall: ["🛍", "#fab005"],
+    station:  ["#3b82f6", "M8 4h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3l1.5 2.5h-2L14 17h-4l-1.5 2.5h-2L8 17a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm-1 4v3h10V8zm1.5 5.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm7 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"],
+    river:    ["#38bdf8", "M3 10c2 0 2-1.6 4.5-1.6S10 10 12 10s2.5-1.6 4.5-1.6S19 10 21 10v2.4c-2 0-2-1.6-4.5-1.6S14 12.4 12 12.4s-2.5-1.6-4.5-1.6S5 12.4 3 12.4zm0 4.6c2 0 2-1.6 4.5-1.6S10 15 12 15s2.5-1.6 4.5-1.6S19 15 21 15v2.4c-2 0-2-1.6-4.5-1.6S14 17.4 12 17.4s-2.5-1.6-4.5-1.6S5 17.4 3 17.4z"],
+    bridge:   ["#94a3b8", "M2 15h2v-2.2A8 8 0 0 1 12 6a8 8 0 0 1 8 6.8V15h2v2H2zm4 0h12v-1.6a6 6 0 0 0-12 0z"],
+    park:     ["#22c55e", "M12 3a5 5 0 0 1 4.9 6A4 4 0 0 1 15 16.5h-2V21h-2v-4.5H9A4 4 0 0 1 7.1 9 5 5 0 0 1 12 3z"],
+    hospital: ["#ef4444", "M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"],
+    college:  ["#a855f7", "M12 4l10 5-10 5-8-4v5H2V9zm-5 8.2l5 2.5 5-2.5V16c0 1.7-2.2 3-5 3s-5-1.3-5-3z"],
+    townhall: ["#eab308", "M12 3l9 4.5V9H3V7.5zM5 10.5h2.2v6H5zm5.9 0h2.2v6h-2.2zm5.9 0H19v6h-2.2zM3 18h18v2.5H3z"],
+    stadium:  ["#f97316", "M12 6c5 0 9 2.2 9 5v2c0 2.8-4 5-9 5s-9-2.2-9-5v-2c0-2.8 4-5 9-5zm0 2.2c-3.9 0-6.8 1.5-6.8 2.8s2.9 2.8 6.8 2.8 6.8-1.5 6.8-2.8-2.9-2.8-6.8-2.8z"],
+    sight:    ["#ec4899", "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"],
+    peak:     ["#84cc16", "M9.5 6l4 6.5 1.8-2.6L21 19H3z"],
+    mall:     ["#f59e0b", "M7 8V7a5 5 0 0 1 10 0v1h3l-1 12H5L4 8zm2 0h6V7a3 3 0 0 0-6 0z"],
   };
+  // 이름 글자 색: 흰색 대신 종류 색을 살짝 섞은 밝은 색 (덜 번쩍이게)
+  const TEXT = { station: "#dbe8ff", river: "#bfe9ff", bridge: "#d5dce5", park: "#c9f0d2", hospital: "#ffd1d1",
+                 college: "#ead6ff", townhall: "#fbefc0", stadium: "#ffdcc2", sight: "#ffd2e8", peak: "#e0f5bd", mall: "#ffe6b8" };
+  // 덜 중요한 것은 아이콘만 먼저, 이름은 더 확대했을 때 (도심에서 글자가 빽빽해지지 않게)
+  const TEXT_FROM = { park: 16, hospital: 15.5, college: 15.5, mall: 16.5, sight: 16.5, stadium: 15.5, bridge: 15, peak: 13, townhall: 14 };
 
   // 겹칠 때 아래쪽(먼저 넣는 것)일수록 덜 중요 → 중요도가 낮은 것부터 넣음
   const LAYERS = [
@@ -60,14 +73,16 @@ window.LandmarkLayer = (() => {
   ];
 
   function addIcons(map) {
-    for (const [k, [emoji, color]] of Object.entries(ICONS)) {
-      const size = 26, pr = 2, c = document.createElement("canvas");
-      c.width = c.height = size * pr;
-      const g = c.getContext("2d"); g.scale(pr, pr);
-      g.beginPath(); g.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2);
-      g.fillStyle = "#111315"; g.fill(); g.lineWidth = 2; g.strokeStyle = color; g.stroke();
-      g.font = `${Math.round(size * .52)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(emoji, size / 2, size / 2 + 1);
+    for (const [k, [color, d]] of Object.entries(ICONS)) {
+      const size = 20, pr = 2, c = document.createElement("canvas");
+      c.width = c.height = (size + 4) * pr;
+      const g = c.getContext("2d"); g.scale(pr, pr); g.translate(2, 2);
+      g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 3; g.shadowOffsetY = 1;          // 지도 위에 살짝 떠 보이게
+      g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+      g.shadowColor = "transparent";
+      g.lineWidth = 1.5; g.strokeStyle = "rgba(255,255,255,.9)"; g.stroke();
+      g.save(); const sc = 12 / 24; g.translate(size / 2 - 6, size / 2 - 6); g.scale(sc, sc);
+      g.fillStyle = "#fff"; g.fill(new Path2D(d), "evenodd"); g.restore();
       if (!map.hasImage(`lm-${k}`)) map.addImage(`lm-${k}`, g.getImageData(0, 0, c.width, c.height), { pixelRatio: pr });
     }
   }
@@ -86,14 +101,16 @@ window.LandmarkLayer = (() => {
         filter: L.filter,
         layout: {
           "icon-image": `lm-${L.id}`,
-          "icon-size": ["interpolate", ["linear"], ["zoom"], 12, .6, 17, .85],
-          "text-field": L.text || NAME,
-          "text-font": FONT,
-          "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11, 16, 13, 18, 15],
-          "text-anchor": "left", "text-offset": [1.1, 0], "text-max-width": 9,
-          "text-padding": 4, "icon-padding": 2,
+          "icon-size": ["interpolate", ["linear"], ["zoom"], 12, .7, 17, .95],
+          "text-field": TEXT_FROM[L.id] ? ["step", ["zoom"], "", TEXT_FROM[L.id], L.text || NAME] : (L.text || NAME),
+          "text-font": L.id === "station" || L.id === "river" ? FONT : ["Noto Sans Regular"],
+          "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10.5, 16, 12, 18, 13.5],
+          "text-anchor": "left", "text-offset": [.95, 0], "text-max-width": 8, "text-letter-spacing": -.01,
+          "text-padding": 8, "icon-padding": 4, "text-optional": true,
         },
-        paint: { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.6, "text-halo-blur": .2 },
+        paint: { "text-color": TEXT[L.id] || "#e9ecef", "text-halo-color": "rgba(14,15,17,.85)", "text-halo-width": 1.3, "text-halo-blur": .6,
+                 "icon-opacity": ["interpolate", ["linear"], ["zoom"], L.min, 0, L.min + .4, 1],
+                 "text-opacity": ["interpolate", ["linear"], ["zoom"], L.min, 0, L.min + .4, 1] },
       };
       if (L.sl) layer["source-layer"] = L.sl;
       if (L.line) {                                    // 강·하천: 물길을 따라 이름, 아이콘은 똑바로
