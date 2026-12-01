@@ -8,6 +8,7 @@
  *       guide_courses/{자동id} = { name, city, tip, lng, lat, uid, nick, ts }
  *       guide_comments/{자동id} = { cid(코스 id: 기본 코스는 b0~, 러너 코스는 문서 id), uid, nick, good(true/false), text, ts }
  *     내 코스·내 후기는 지울 수 있음. 서버에 연결 못 하면 기본 코스만 보임
+ *   - 후기 보상: 한 코스에 처음 후기(5자 이상)를 남기면 🪙20코인 (상점 지갑 window.Shop.addCoins). 코스마다 한 번만
  * 데이터는 이 파일 안에 있음 (조사: 2026-11, 출처는 아래 RACES 주석). 고칠 땐 이 파일만 바꾸면 됨
  * index.html 은 init(map, state) 만 부른다   (이 파일이 없어도 앱은 그대로 동작)
  */
@@ -82,6 +83,8 @@ window.RunGuide = (() => {
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
                set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
   const nick = () => ls.get("saflo_nick");
+  const REVIEW_COIN = 20, REVIEW_MIN = 5;
+  const rewarded = (cid) => !!ls.get("saflo_review_coin/" + cid);
 
   async function loadFirebase() {
     if (window.__safloFake) return window.__safloFake;
@@ -251,6 +254,7 @@ window.RunGuide = (() => {
     add.onclick = startAdd;
     body.appendChild(add);
     body.appendChild(el("div", "rg-note", "지금 보고 있는 지도에서 가까운 순이에요. 눌러서 후기를 보거나 남기고, 지도에서 출발점으로 이동할 수 있어요."));
+    body.appendChild(el("div", "rg-note", `🪙 달려 본 코스에 후기를 남기면 코스마다 ${REVIEW_COIN}코인을 드려요`));
     if (S.err) body.appendChild(el("div", "rg-note", S.err));
     for (const { x, km } of nearby().slice(0, 60)) {
       const v = votes(x.id);
@@ -299,7 +303,8 @@ window.RunGuide = (() => {
     else if (!needNick(body)) {
       const f = el("form", "rg-card");
       f.innerHTML = `<div class="rg-vote"><button type="button" data-g="1" aria-pressed="true">👍 좋아요</button><button type="button" data-g="0" aria-pressed="false">👎 별로예요</button></div>
-        <input id="rgCm" maxlength="100" placeholder="예: 바닥이 평평하고 화장실 가까워요" autocomplete="off" enterkeyhint="send"><button class="rg-btn">후기 남기기</button>`;
+        <input id="rgCm" maxlength="100" placeholder="예: 바닥이 평평하고 화장실 가까워요" autocomplete="off" enterkeyhint="send"><button class="rg-btn">후기 남기기</button>
+        <div class="rg-note" id="rgCoin" style="padding:0">${rewarded(x.id) ? "이 코스 후기 보상은 이미 받았어요" : `🪙 이 코스에 첫 후기를 ${REVIEW_MIN}자 이상 남기면 ${REVIEW_COIN}코인을 드려요`}</div>`;
       let good = true;
       f.querySelectorAll(".rg-vote button").forEach((b) => b.onclick = () => {
         good = b.dataset.g === "1";
@@ -311,6 +316,11 @@ window.RunGuide = (() => {
         try {
           await F.addDoc(F.collection(F.db, "guide_comments"), { cid: x.id, uid: S.uid, nick: nick(), good, text, ts: F.serverTimestamp() });
           $("rgCm").value = "";
+          // 후기 보상: 코스마다 한 번, 5자 이상
+          if (text.length >= REVIEW_MIN && !rewarded(x.id) && window.Shop?.addCoins?.(REVIEW_COIN) === true) {
+            ls.set("saflo_review_coin/" + x.id, String(Date.now()));
+            setTimeout(() => alert(`🪙 후기 고마워요! ${REVIEW_COIN}코인을 받았어요`), 50);
+          }
         } catch (err) { console.error(err); alert("후기를 올리지 못했어요. 잠시 뒤 다시 해 주세요"); }
       };
       body.appendChild(f);
