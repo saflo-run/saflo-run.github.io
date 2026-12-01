@@ -65,6 +65,29 @@
   .grip-btn:hover .grip { width: 56px; background: var(--ink-3); }
   .peek-hint { display: none; text-align: center; font-size: 11px; color: var(--ink-2); margin: -2px 0 6px; }
   #homeSheet.collapsed .peek-hint { display: block; }
+  /* 넓은 화면(태블릿·노트북): 정보창을 왼쪽 옆으로 빼 두고 버튼으로 열기 */
+  .side-btn, .side-close { display: none; }
+  @media (min-width: 820px) {
+    #homeSheet { left: 16px; right: auto; top: var(--side-top, 150px); bottom: 16px; width: 400px; max-width: none; max-height: none;
+      margin: 0; border-radius: 24px; padding-top: 14px; box-shadow: 0 14px 44px rgba(0,0,0,.55);
+      transform: translateX(calc(-100% - 40px)); visibility: hidden;
+      transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s linear .32s; }
+    #homeSheet.open { transform: none; visibility: visible; transition: transform .32s cubic-bezier(.2,.8,.2,1), visibility 0s; }
+    #homeSheet.collapsed { transform: translateX(calc(-100% - 40px)); }
+    #homeSheet .grip-btn { display: none; }
+    #homeSheet .sec h2 { cursor: default; }
+    .side-close { display: grid; place-items: center; position: absolute; right: 12px; top: 10px; width: 34px; height: 34px;
+      border-radius: 10px; background: var(--card); color: var(--ink-2); font-size: 16px; z-index: 2; }
+    .side-close:hover { color: var(--ink); background: var(--card-2); }
+    #homeSheet .sec { padding-right: 42px; }
+    .side-btn { display: flex; align-items: center; gap: 10px; position: absolute; left: 16px; top: var(--side-top, 150px);
+      height: 48px; padding: 0 18px 0 14px; border-radius: 16px; background: var(--lime); color: var(--lime-ink);
+      font-weight: 800; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,.45); z-index: 3; }
+    .side-btn .ic { font-size: 18px; }
+    .side-btn:hover { filter: brightness(1.05); }
+    #homeSheet.open ~ .side-btn { display: none; }
+    .home-top { right: auto; width: 432px; background: none; }
+  }
   .sec { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 10px; }
   .sec h2 { margin: 0; font-size: 15px; font-weight: 700; }
   .seg { display: flex; background: var(--card); border-radius: 10px; padding: 3px; font-size: 12px; }
@@ -212,6 +235,7 @@
     </label>
   </header>
   <div class="sheet" id="homeSheet">
+    <button class="side-close" id="sideClose" aria-label="정보창 닫기" title="닫기">✕</button>
     <button class="grip-btn" id="sheetGrip" aria-label="정보창 내리기/올리기" aria-expanded="true"><div class="grip"></div>
       <div class="peek-hint">▲ 올려서 지역 정보·코스 보기</div></button>
     <div class="sheet-body" id="sheetBody">
@@ -247,6 +271,7 @@
     </button>
   </div>
   </div>
+  <button class="side-btn" id="sideBtn" aria-controls="homeSheet" aria-expanded="false"><span class="ic" aria-hidden="true">📊</span>지역 정보 · 코스 보기</button>
 </section>
 
 <!-- 코스 보기 -->
@@ -631,6 +656,8 @@
   // ---------- 화면 전환 ----------
   function padFor(name) {
     const h = state.map.getContainer().clientHeight;
+    if (name === "home" && WIDE.matches) return { top: 60, bottom: 40, right: 40,
+      left: $("homeSheet").classList.contains("open") ? $("homeSheet").offsetWidth + 40 : 40 };
     if (name === "home") return { top: $("home").querySelector(".top").offsetHeight,
       bottom: $("homeSheet").classList.contains("collapsed") ? sheetPeek() : $("homeSheet").offsetHeight, left: 0, right: 0 };
     if (name === "course") return { top: 80, bottom: $("course").querySelector(".cards").offsetHeight + 30, left: 30, right: 30 };
@@ -642,7 +669,24 @@
     const sh = $("homeSheet"), sec = sh.querySelector(".sec");
     return Math.round($("sheetGrip").offsetHeight + (sec ? sec.offsetHeight + 10 : 30) + parseFloat(getComputedStyle(sh).paddingBottom));
   }
+  // 넓은 화면: 옆 정보창 열고 닫기
+  const WIDE = matchMedia("(min-width: 820px)");
+  function setSide(open) {
+    const sh = $("homeSheet");
+    sh.classList.toggle("open", open);
+    $("sideBtn").setAttribute("aria-expanded", String(open));
+    if (open) setTimeout(() => $("sideClose").focus({ preventScroll: true }), 50);
+    if (state.map && state.screen === "home") setTimeout(() => state.map.setPadding(padFor("home")), 330);
+  }
+  function sideTop() { document.documentElement.style.setProperty("--side-top", `${$("home").querySelector(".top").offsetHeight + 6}px`); }
+  $("sideBtn").onclick = () => setSide(true);
+  $("sideClose").onclick = () => { setSide(false); $("sideBtn").focus({ preventScroll: true }); };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && WIDE.matches && $("homeSheet").classList.contains("open")) $("sideClose").click(); });
+  WIDE.addEventListener("change", () => { sideTop(); if (state.map && state.screen === "home") state.map.setPadding(padFor("home")); });
+  window.addEventListener("resize", sideTop); setTimeout(sideTop, 0);
+  if ("ResizeObserver" in window) new ResizeObserver(sideTop).observe($("home").querySelector(".top"));   // 시설 버튼 줄이 붙어도 그 아래로
   function setSheet(collapsed) {
+    if (WIDE.matches) return setSide(!collapsed);
     const sh = $("homeSheet");
     sh.style.setProperty("--peek", `${sheetPeek()}px`);
     sh.classList.toggle("collapsed", collapsed);
@@ -656,6 +700,7 @@
     const targets = [grip, sh.querySelector(".sec h2")].filter(Boolean);
     targets.forEach((el) => {
       el.addEventListener("pointerdown", (e) => {
+        if (WIDE.matches) return;                                  // 넓은 화면에선 끌기 없음
         y0 = e.clientY; moved = 0;
         base = sh.classList.contains("collapsed") ? sh.offsetHeight - sheetPeek() : 0;
         sh.classList.add("dragging"); el.setPointerCapture && el.setPointerCapture(e.pointerId);
