@@ -8,6 +8,7 @@
  *  3. 멀리서는 숨기고, 가까이 갈수록 실제 높이로 자라나게 (지도가 장난감처럼 울퉁불퉁해 보이지 않게)
  *  4. 해 방향 조명, 지형 과장 줄이기 (1.3 → 1.0)
  *  5. 낮/밤(안심모드) 테마를 따라 색이 바뀜
+ *  6. 가까이 가면 detail3d.js 가 실제 건물에 가까운 모양(창문·지붕·옥탑)으로 바꿔 그림
  * 색·높이 설정은 config.js 에 있어요.
  */
 window.Buildings = (() => {
@@ -26,7 +27,9 @@ window.Buildings = (() => {
   const pick = (list) => ["match", ["%", ["floor", ["/", ["coalesce", ["to-number", ["id"]], 0], 10]], 4],
     0, list[0], 1, list[1], 2, list[2], list[3]];
   // 줌에 따라 자라나는 높이: fadeFrom 에서 0 → fullAt 에서 실제 높이
-  const grow = (v) => ["interpolate", ["linear"], ["zoom"], C().fadeFrom, 0, C().fullAt, v];
+  // 상세 3D 모델(detail3d.js)이 대신 그리는 건물은 높이 0 (feature-state d = true)
+  const DET = ["boolean", ["feature-state", "d"], false];
+  const grow = (v) => ["interpolate", ["linear"], ["zoom"], C().fadeFrom, 0, C().fullAt, ["case", DET, 0, v]];
   const fade = (to) => ["interpolate", ["linear"], ["zoom"], C().fadeFrom, 0, C().fullAt, to];
 
   function wallColor(T) {
@@ -82,6 +85,9 @@ window.Buildings = (() => {
     try { addLayers(map); } catch (e) { console.warn("건물 층을 만들지 못해 원래 건물로 돌려요", e); restore(); return; }
     applyColors();
 
+    // 가까이서 보는 상세 3D 모델 (detail3d.js 가 있으면)
+    try { window.BuildingDetail?.init(map, { srcId, theme }); } catch (e) { console.warn("상세 3D 건물", e); }
+
     // 지형 과장 줄이기
     try { const t = map.getTerrain?.(); if (t) map.setTerrain({ ...t, exaggeration: C().terrainExaggeration ?? 1 }); } catch (e) {}
 
@@ -95,11 +101,13 @@ window.Buildings = (() => {
   function setTheme(name) {
     if (!C().themes?.[name] || name === theme) return;
     theme = name; applyColors();
+    window.BuildingDetail?.setTheme(name);
   }
 
   /* 원래 건물로 되돌리기 (문제가 생겼을 때 · 비교해 볼 때: 콘솔에서 Buildings.restore()) */
   function restore() {
     const map = MAP; if (!map) return;
+    window.BuildingDetail?.setEnabled(false);
     for (const id of Object.values(IDS)) if (map.getLayer(id)) map.removeLayer(id);
     for (const id of hidden) map.setLayoutProperty(id, "visibility", "visible");
     hidden = [];
