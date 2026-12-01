@@ -361,7 +361,6 @@
 <script src="voice_coach.js"></script><!-- 음성 코치 (없어도 앱 동작) -->
 <script src="course_gap.js"></script><!-- 코스 화장실 최대 간격 (없어도 앱 동작) -->
 <script src="poi_filter.js"></script><!-- 시설 켜고 끄기 (없어도 앱 동작) -->
-<script src="shelter.js"></script><!-- 무더위·한파 쉼터 (없어도 앱 동작) -->
 <script src="course_picker.js"></script><!-- 맞춤형 코스 추천 (없어도 앱 동작: 기본 코스 1개) -->
 <script src="community.js"></script><!-- 러너 커뮤니티 (없어도 앱 동작) -->
 <script src="ranking.js"></script><!-- 이번 주 러닝 랭킹 (없어도 앱 동작) -->
@@ -698,7 +697,7 @@
         const lines = d.lines.map(([r, s, g, ni, enc]) => ({ type: "Feature",
           properties: { r, s, g: g < 0 ? null : g / 10, n: ni >= 0 ? d.names[ni] : "" },
           geometry: { type: "LineString", coordinates: decode(enc) } }));
-        const pois = d.pois.map(([t, n, x, y, g, o, b, c]) => ({ type: "Feature", properties: { t, n, g: g || "", o: o || "", b: b || "", c: c || "" }, geometry: { type: "Point", coordinates: [x, y] } }));
+        const pois = d.pois.filter((p) => p[0] !== "store").map(([t, n, x, y, g, o, b, c]) => ({ type: "Feature", properties: { t, n, g: g || "", o: o || "", b: b || "", c: c || "" }, geometry: { type: "Point", coordinates: [x, y] } }));
         const reg = { code, label: d.label, lines, pois, route: d.demo ? decode(d.demo) : null, demo_m: d.demo_m,
                       nToilet: d.pois.filter((p) => p[0] === "toilet").length,
                       flatRoute: null, hasSlope: d.lines.some((l) => l[1] !== 9), used: performance.now() };
@@ -940,7 +939,6 @@
       try { window.NightToilet?.init(map, state); } catch (e) { console.error("밤 안심 화장실", e); }
       try { window.CourseGap?.init(map, state); } catch (e) { console.error("코스 화장실 간격", e); }
       try { window.PoiFilter?.init(map); } catch (e) { console.error("시설 켜고 끄기", e); }
-      try { window.ShelterLayer?.init(map); } catch (e) { console.error("쉼터", e); }
       try { window.CoursePicker?.init(map, state, { openCourse, decode, show, loadRegion }); } catch (e) { console.error("코스 추천", e); }
       try { window.Community?.init(map, state); } catch (e) { console.error("러너 커뮤니티", e); }
       try { window.Ranking?.init(map, state); } catch (e) { console.error("랭킹", e); }
