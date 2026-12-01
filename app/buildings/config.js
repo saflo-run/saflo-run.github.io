@@ -16,7 +16,7 @@ window.BUILDINGS_CONFIG = {
   terrainExaggeration: 1.0,
 
   /* OSM 에 건물 색(colour)이 적혀 있으면 그 색을 쓸지 (랜드마크는 실제 색에 가까워지지만, 가끔 튀는 색이 있음) */
-  useOsmColour: true,
+  useOsmColour: false,   // true 로 바꾸면 OSM 에 적힌 실제 건물 색 (가끔 아주 쨍한 파랑·빨강이 있어서 기본은 끔)
 
   /* 높이 구간: 낮은 건물(주택·상가) < low ≤ 중간(빌라·학교·아파트 저층) < high ≤ 고층(아파트 단지·오피스) */
   low: 12,
@@ -37,21 +37,22 @@ window.BUILDINGS_CONFIG = {
     maxPartsPerFeature: 4000,   // 한 덩어리로 합쳐진 집이 이보다 많으면 그 덩어리는 원래 블록으로
     houseMaxArea: 260,     // 이보다 작은 낮은 건물 = 단독주택 (m²)
     pitchedShare: 0.45,    // 단독주택 중 경사 지붕 비율 (나머지는 평평한 옥상 + 옥탑방)
+    litShare: 1 / 7,       // 밤(안심모드)에 불 켜진 창 비율 (1/7 = 7개 중 1개, 1/5 = 5개 중 1개)
+    saturation: 0.6,       // 상세 건물 색의 선명도 (1 = 아래 팔레트 그대로, 0.6 = 차분하게, 0 = 흑백)
   },
 
   /* 상세 모델 색: 건물마다 목록에서 하나씩 골라요 */
   palette: {
     apt:      ["#f2efe8", "#ebe4d6", "#e4e8ec", "#f1e9de", "#e9e1cf"],   // 아파트 벽 (흰색·미색 계열)
-    aptRoof:  ["#3f6d8c", "#7a4d3a", "#4b6b55", "#8b8f94"],              // 아파트 옥탑 작은 지붕
-    office:   ["#9fb4c6", "#8aa2b4", "#a9b3ba", "#7f9aa8", "#b5c3cc"],   // 오피스 유리색
+    office:   ["#a7b5c1", "#97a7b3", "#adb4b9", "#93a2ab", "#b8c2c8"],   // 오피스 유리색
     shop:     ["#e6e0d5", "#d8d2c6", "#e3dcd0", "#cfd4d7", "#dcd0c0"],   // 상가·빌라 벽
     house:    ["#efe7da", "#e2d5c2", "#d9cdbd", "#e8e2d8", "#cdbba5"],   // 단독주택 벽
     mall:     ["#e4e2dd", "#d6d6d2", "#dfd8cc", "#cfd2d5"],              // 대형 건물 벽
     plain:    ["#cfd3d6", "#c3c7cb"],
-    roofFlat: ["#5c7d67", "#62806b", "#6e7a72", "#7b7e82", "#55705f"],   // 평평한 옥상 (초록 방수 페인트 느낌)
+    roofFlat: ["#6b7f71", "#728276", "#777f7a", "#7e8184", "#68776c"],   // 평평한 옥상 (초록 방수 페인트 느낌)
     roofTop:  ["#8e9399", "#9a9d9f", "#878c92"],                         // 고층 옥상
-    roofTile: ["#8a3d30", "#3e5772", "#5c6065", "#7b4b36", "#2f4f45"],   // 경사 지붕 기와색
-    sign:     ["#e45b4a", "#3d8bd9", "#f0b429", "#2ea56f", "#ffffff", "#9b59b6"],   // 1층 가게 간판 띠
+    roofTile: ["#7d5148", "#56636f", "#62666a", "#76594b", "#4d5f58"],   // 경사 지붕 기와색
+    sign:     ["#c9786c", "#6f93b8", "#d1b36a", "#6f9e86", "#e9e9e9", "#9a86a8"],   // 1층 가게 간판 띠
   },
 
   /* 랜드마크: 장소 이름(POI)에 names 중 하나가 들어가면, 그 위치의 건물(또는 radius m 안 건물)을 style 로 만들어요.
@@ -65,10 +66,10 @@ window.BUILDINGS_CONFIG = {
     { at: [129.2566, 35.5437], inArea: true, radius: 350,   // 울산대학교 (서울아산병원 쪽 "울산대학교 의과대학"과 헷갈리지 않게 좌표로 지정)
        style: { facade: "brick", tint: "#ffffff", roof: "#6d6f72" } },
     { names: ["코엑스 아쿠아리움", "COEX Aquarium", "코엑스몰"], radius: 300, minArea: 20000, style: { facade: "office", tint: "#b9cbd8", band: "#e9ecef", roof: "#9aa0a6" } },
-    { names: ["AK플라자", "AK PLAZA", "AK Plaza"], radius: 90, minArea: 1500, style: { facade: "mall", tint: "#ece7df", band: "#b6343c" } },
+    { names: ["AK플라자", "AK PLAZA", "AK Plaza"], radius: 90, minArea: 1500, style: { facade: "mall", tint: "#ece7df", band: "#9a5a5e" } },
     // 롯데월드타워는 OSM 에 층별 조각(위로 갈수록 좁아짐)이 이미 그려져 있어서 재질만 지정. 조각이 없는 타워라면 shape: "taper" 를 쓰면 돼요
     { names: ["롯데월드타워", "Lotte World Tower"], exact: true, radius: 70, minHeight: 100, style: { facade: "office", tint: "#c9d6df" } },
-    { names: ["63스퀘어", "63빌딩", "63 Square"], radius: 70, minHeight: 150, style: { facade: "office", tint: "#d9b46a" } },
+    { names: ["63스퀘어", "63빌딩", "63 Square"], radius: 70, minHeight: 150, style: { facade: "office", tint: "#cbb68a" } },
     { names: ["현대백화점", "신세계백화점", "롯데백화점"], radius: 90, minArea: 2000, style: { facade: "mall", tint: "#e8e3da", band: "#3c3f44" } },
   ],
 
@@ -78,7 +79,7 @@ window.BUILDINGS_CONFIG = {
       wallLow:  ["#c9bcaa", "#bcab97", "#b9b2a7", "#ae9f8d"],   // 주택·상가: 따뜻한 벽돌·미장 톤
       wallMid:  ["#cbc6bc", "#bfb8ab", "#b8bcbf", "#d0cabe"],   // 빌라·아파트 저층: 밝은 미색·회색
       wallHigh: ["#bcc3cb", "#a9b6c2", "#c6c3bb", "#9eabb8"],   // 고층: 콘크리트·유리 느낌의 차가운 회색
-      roofLow:  ["#667a6c", "#69788a", "#7d6860", "#76777b"],   // 낮은 집 지붕: 차분한 초록·파랑·적갈·회색 (한국 옥상 방수 페인트 느낌)
+      roofLow:  ["#6e7a71", "#6f7782", "#7a6e69", "#77787b"],   // 낮은 집 지붕: 차분한 초록·파랑·적갈·회색 (한국 옥상 방수 페인트 느낌)
       roofHigh: ["#8c9298", "#7f878f", "#959189", "#868d94"],
       shadow: "#1d2126",
       light: { color: "#fff7ea", intensity: 0.42, position: [1.2, 210, 40] },   // [거리, 방향(도), 높이각(도)]

@@ -2,7 +2,7 @@
  * buildings.js 가 init 할 때 같이 켜요. 설정은 config.js 의 detail · facade · landmarks.
  *
  * 줌 detail.fromZoom 이상에서, 화면 가운데 반경 detail.radius(m) 안의 건물을 three.js 로 다시 만들어요.
- *  - 아파트: 층마다 창문·발코니 난간, 옆면은 창 없는 벽, 옥상 옥탑(계단실)과 작은 지붕
+ *  - 아파트: 층마다 창문·발코니 난간, 옆면은 창 없는 벽, 옥상 옥탑(계단실)
  *  - 오피스·고층: 유리 커튼월, 꼭대기 크라운(살짝 들어간 유리 상자)
  *  - 단독주택: 경사 지붕(맞배·모임지붕, 기와색) 또는 평평한 옥상(초록 방수 페인트) + 옥탑방
  *  - 상가·빌라: 1층은 가게 유리창과 간판 띠, 위층은 창문
@@ -49,41 +49,44 @@ window.BuildingDetail = (() => {
   }
 
   /* ---------- 재질 (창문 그림은 캔버스로 직접 그림, 4×4 칸이 한 장) ---------- */
-  const CELLS = 4;
-  function canvasTex(draw, size = 256, lit = false) {
+  const CELLS = 8;    // 한 장에 창문 칸 8×8 (반복 무늬가 덜 티 나게)
+  const cellRand = (i, j) => { let h = Math.imul(i * 73856093 ^ j * 19349663, 2654435761) >>> 0; h ^= h >>> 13; return (Math.imul(h, 1274126177) >>> 0) / 4294967296; };
+  function canvasTex(draw, size = 512, lit = false) {
     const c = document.createElement("canvas"); c.width = c.height = size;
     const g = c.getContext("2d"); const k = size / CELLS;
-    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { g.save(); g.translate(i * k, j * k); draw(g, k, lit, (i * 7 + j * 13) % 10); g.restore(); }
+    for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { g.save(); g.translate(i * k, j * k); draw(g, k, lit, cellRand(i, j)); g.restore(); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
   }
   // 창 하나 그리기 (낮: 어두운 유리, 밤: 일부만 노란 불빛)
-  // 밤에 불 켜진 창: 10칸 중 2칸 정도만 (안심모드가 너무 번쩍이지 않게). 늘리려면 숫자 2·3 을 키우세요
-  const glass = (g, lit, seed, x, y, w, h, day = "#2b3540") => { g.fillStyle = lit ? (seed < 2 ? "#ffd58a" : seed < 3 ? "#cfe4ff" : "#000") : day; g.fillRect(x, y, w, h); };
+  // 밤에 불 켜진 창 비율: config.js 의 detail.litShare (기본 1/7). 따뜻한 불빛 3 : 하얀 불빛 1
+  const glass = (g, lit, seed, x, y, w, h, day = "#2b3540") => {
+    const share = D().litShare ?? 1 / 7;
+    g.fillStyle = lit ? (seed < share * 0.75 ? "#ffd58a" : seed < share ? "#dfe9ff" : "#000") : day; g.fillRect(x, y, w, h); };
   const wallFill = (g, k, lit, col = "#ffffff") => { g.fillStyle = lit ? "#000" : col; g.fillRect(0, 0, k, k); };
   // 칸 하나의 실제 크기(m) [가로, 세로] 와 그림
   const FACADES = {
-    apt: { cell: [3.2, 2.8], draw: (g, k, lit, s) => { wallFill(g, k, lit); glass(g, lit, s, k * .08, k * .22, k * .84, k * .5, "#33404c");
-      if (!lit) { g.fillStyle = "#d9dde2"; g.fillRect(k * .06, k * .66, k * .88, k * .08); g.fillStyle = "#c4c9cf"; g.fillRect(0, k * .9, k, k * .1); } } },
-    office: { cell: [1.6, 3.6], draw: (g, k, lit, s) => { if (lit) { glass(g, lit, s, k * .06, k * .05, k * .88, k * .72); return; }
+    apt: { cell: [5.2, 2.8], draw: (g, k, lit, s) => { wallFill(g, k, lit); glass(g, lit, s, k * .22, k * .26, k * .56, k * .44, "#3a4652");
+      if (!lit) { g.fillStyle = "#dde1e5"; g.fillRect(k * .18, k * .66, k * .64, k * .06); g.fillStyle = "#ccd0d5"; g.fillRect(0, k * .92, k, k * .08); } } },
+    office: { cell: [2.8, 3.8], draw: (g, k, lit, s) => { if (lit) { glass(g, lit, s, k * .06, k * .05, k * .88, k * .72); return; }
       const gr = g.createLinearGradient(0, 0, k, k); gr.addColorStop(0, "#c8d6e2"); gr.addColorStop(1, "#7e93a6"); g.fillStyle = gr; g.fillRect(0, 0, k, k);
       g.fillStyle = "#5d6b78"; g.fillRect(0, k * .8, k, k * .2); g.fillStyle = "#e9eef2"; g.fillRect(0, 0, k * .05, k); g.fillRect(0, k * .78, k, k * .03); } },
-    house: { cell: [4.5, 2.8], draw: (g, k, lit, s) => { wallFill(g, k, lit); if (!lit) { g.fillStyle = "#8d8a86"; g.fillRect(k * .31, k * .26, k * .38, k * .48); }
+    house: { cell: [6.5, 2.8], draw: (g, k, lit, s) => { wallFill(g, k, lit); if (!lit) { g.fillStyle = "#8d8a86"; g.fillRect(k * .31, k * .26, k * .38, k * .48); }
       glass(g, lit, s, k * .34, k * .3, k * .32, k * .4); } },
-    shop: { cell: [3.5, 3.0], draw: (g, k, lit, s) => { wallFill(g, k, lit); glass(g, lit, s, k * .14, k * .24, k * .72, k * .5); if (!lit) { g.fillStyle = "#cfd2d4"; g.fillRect(k * .12, k * .74, k * .76, k * .05); } } },
+    shop: { cell: [5.0, 3.0], draw: (g, k, lit, s) => { wallFill(g, k, lit); glass(g, lit, s, k * .14, k * .24, k * .72, k * .5); if (!lit) { g.fillStyle = "#cfd2d4"; g.fillRect(k * .12, k * .74, k * .76, k * .05); } } },
     mall: { cell: [6, 5], draw: (g, k, lit, s) => { wallFill(g, k, lit); if (!lit) { g.strokeStyle = "#c9c9c6"; g.lineWidth = 2; g.strokeRect(1, 1, k - 2, k - 2); }
-      glass(g, lit, s % 3 ? 9 : s, 0, k * .1, k, k * .16, "#3b4a58"); } },
-    brick: { cell: [3.5, 3.2], draw: (g, k, lit, s) => { if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, k, k); } else {
-        g.fillStyle = "#9a4b36"; g.fillRect(0, 0, k, k); g.fillStyle = "#b7634a";
+      glass(g, lit, s < 0.3 ? s : 1, 0, k * .1, k, k * .16, "#3b4a58"); } },
+    brick: { cell: [5.0, 3.2], draw: (g, k, lit, s) => { if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, k, k); } else {
+        g.fillStyle = "#8c5a4c"; g.fillRect(0, 0, k, k); g.fillStyle = "#a16d5e";
         for (let y = 0; y < k; y += k / 10) for (let x = ((y / (k / 10)) % 2) * k / 12; x < k; x += k / 6) g.fillRect(x + 1, y + 1, k / 6 - 2, k / 10 - 2); }
       glass(g, lit, s, k * .3, k * .25, k * .4, k * .45, "#2a3036"); if (!lit) { g.fillStyle = "#e8e2d6"; g.fillRect(k * .27, k * .7, k * .46, k * .05); } } },
-    store: { cell: [4, 4], draw: (g, k, lit, s) => { if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, k, k); g.fillStyle = s < 7 ? "#ffe4b0" : "#000"; g.fillRect(k * .05, k * .32, k * .9, k * .64); g.fillStyle = "#ffffff"; g.fillRect(k * .04, k * .06, k * .92, k * .2); return; }
+    store: { cell: [4, 4], draw: (g, k, lit, s) => { if (lit) { g.fillStyle = "#000"; g.fillRect(0, 0, k, k); g.fillStyle = s < 0.6 ? "#ffe4b0" : "#000"; g.fillRect(k * .05, k * .32, k * .9, k * .64); g.fillStyle = "#ffffff"; g.fillRect(k * .04, k * .06, k * .92, k * .2); return; }
       g.fillStyle = "#e9e9e9"; g.fillRect(0, 0, k, k); g.fillStyle = "#ffffff"; g.fillRect(k * .04, k * .05, k * .92, k * .22);
       g.fillStyle = "#3a4652"; g.fillRect(k * .05, k * .32, k * .9, k * .68); g.fillStyle = "#cfd5da"; g.fillRect(k * .5, k * .32, k * .02, k * .68); } },
   };
   // 넓은 옥상: 패널 줄눈 + 군데군데 천창(유리)
   const panelTex = () => canvasTex((g, k, lit, s) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, k, k); g.strokeStyle = "#d4d6d8"; g.lineWidth = 2; g.strokeRect(0, 0, k, k);
-    g.fillStyle = "#e7e8ea"; g.fillRect(k * .5, 0, 1, k); if (s % 4 === 0) { g.fillStyle = "#5a6b7a"; g.fillRect(k * .15, k * .2, k * .7, k * .25); } });
+    g.fillStyle = "#e7e8ea"; g.fillRect(k * .5, 0, 1, k); if (s < 0.25) { g.fillStyle = "#5a6b7a"; g.fillRect(k * .15, k * .2, k * .7, k * .25); } });
   const tileTex = () => canvasTex((g, k) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, k, k); g.fillStyle = "#c9c9c9"; for (let y = 0; y < k; y += k / 4) g.fillRect(0, y, k, k / 22);
     g.fillStyle = "#dedede"; for (let y = 0; y < k; y += k / 4) for (let x = ((y / (k / 4)) % 2) * k / 8; x < k; x += k / 4) g.fillRect(x, y, k / 40, k / 4); });
 
@@ -91,7 +94,7 @@ window.BuildingDetail = (() => {
     const lambert = (o) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
     const m = {};
     for (const [k, f] of Object.entries(FACADES)) {
-      m[k] = lambert({ map: canvasTex(f.draw), emissiveMap: canvasTex(f.draw, 256, true), emissive: 0xffffff, emissiveIntensity: 0 });
+      m[k] = lambert({ map: canvasTex(f.draw), emissiveMap: canvasTex(f.draw, 512, true), emissive: 0xffffff, emissiveIntensity: 0 });
       m[k].userData.cell = f.cell;
     }
     m.blank = lambert({});
@@ -187,7 +190,13 @@ window.BuildingDetail = (() => {
   }
 
   /* ---------- 건물 종류 정하기 ---------- */
-  const color = (hex) => new THREE.Color(hex);
+  // 색 채도 줄이기: config.js 의 detail.saturation (1 = 원래 색, 0.6 = 차분하게, 0 = 흑백)
+  const hsl = {};
+  const color = (hex) => {
+    const c = new THREE.Color(hex), k = D().saturation ?? 1;
+    if (k !== 1) { c.getHSL(hsl); c.setHSL(hsl.h, hsl.s * k, hsl.l); }
+    return c;
+  };
   function classify(b, ctx) {
     const P = CFG().palette || {};
     const { rid, area, o, h } = b;
@@ -249,10 +258,9 @@ window.BuildingDetail = (() => {
     // 평평한 지붕 + 옥상 구조물 (반경 밖 조각은 간단히). 넓은 옥상은 패널·천창 무늬
     if (b.area > 1500) flat(ring, holes, zTop, "panel", roofCol, 40); else flat(ring, holes, zTop, "roof", roofCol);
     if (!b.o || b.far) return;
-    if (t.kind === "apt" && h > 14) {               // 아파트 옥탑(계단실) + 작은 박공 지붕
+    if (t.kind === "apt" && h > 14) {               // 아파트 옥탑(계단실·기계실): 지붕 없이 평평한 상자
       const L = Math.min(b.o.L * 0.32, 18), W = Math.min(b.o.W * 0.6, 9);
-      box(b.o.c, b.o.ux, L, W, zTop, zTop + 4, "blank", "roof", tint, roofCol);
-      pitched({ c: b.o.c, ux: b.o.ux, uy: b.o.uy, L, W }, zTop + 4, zTop + 6, true, color(t.accent || pickOf(P.aptRoof, r(9))), tint);
+      box(b.o.c, b.o.ux, L, W, zTop, zTop + 3.5, "blank", "roof", tint, roofCol);
     } else if (t.kind === "office" && t.crown) {     // 오피스 꼭대기 유리 크라운
       const crown = scaleRing(ring, b.c, 0.82);
       walls(crown, zTop, zTop + 6, "office", tint, { v0: z0 }); flat(crown, [], zTop + 6, "roof", roofCol);
@@ -320,6 +328,19 @@ window.BuildingDetail = (() => {
     feats2.sort((a, b) => a.dmin - b.dmin);
     const list = [], cap = D().maxBuildings || 6000;
     for (const f of feats2) { if (list.length + f.parts.length > cap) continue; list.push(...f.parts); }
+    // OSM 에 가끔 있는 '블록 전체를 감싼 건물 윤곽'(높이 정보 없음 + 안에 다른 건물이 있음)은 그리지 않음
+    // (그리면 동네 전체를 덮는 거대한 납작 지붕이 생김)
+    for (const big of list) {
+      if (!big.hDefault || big.area < 2500) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const q of big.outer) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      let n = 0;
+      for (const o of list) {
+        if (o === big || o.area > big.area * 0.5) continue;
+        const c = o.c; if (c[0] < x0 || c[0] > x1 || c[1] < y0 || c[1] > y1) continue;
+        if (inside(c, big.outer) && ++n >= 2) { big.skip = true; break; }
+      }
+    }
     return { list, O, s, toLocal, ctr };
   }
 
@@ -384,6 +405,7 @@ window.BuildingDetail = (() => {
         b.base = b.low = terr ? elev(b.lnglat[0], b.lnglat[1]) : 0;
         if (terr && b.samples) for (const q of b.samples) { const e = elev(q[0], q[1]); if (e > b.base) b.base = e; if (e < b.low) b.low = e; }
         markShift();
+        if (b.skip) { ids.add(b.id); continue; }           // 감싸는 윤곽: 블록도 숨기고 그리지도 않음
         try { build(b, ctx); ids.add(b.id); } catch (e) { /* 모양이 이상한 건물은 건너뜀 */ }
       }
       // three.js 메쉬로
@@ -420,7 +442,7 @@ window.BuildingDetail = (() => {
     const night = theme === "night";
     for (const [k, m] of Object.entries(M)) {
       m.color.setScalar(night ? 0.32 : 1);
-      if (m.emissiveMap) m.emissiveIntensity = night ? 0.75 : 0;
+      if (m.emissiveMap) m.emissiveIntensity = night ? 0.85 : 0;
     }
     if (lights) { lights.hemi.intensity = night ? 0.9 : 2.0; lights.sun.intensity = night ? 0.5 : 1.7; lights.sun.color.set(night ? "#a9b8ff" : "#fff4e0"); }
     map?.triggerRepaint();

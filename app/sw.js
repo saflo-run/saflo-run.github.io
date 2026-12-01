@@ -1,6 +1,6 @@
 // 앱 화면은 항상 최신 버전을 먼저 받고(인터넷이 없으면 저장본),
 // 러닝 데이터는 저장본을 바로 보여주면서 뒤에서 새 버전으로 갱신
-const CACHE = "running-navi-v46";   // 상세 3D 건물 (창문·지붕·랜드마크)
+const CACHE = "running-navi-v47";   // 상세 건물 다듬기 + 코드 파일 항상 최신
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
@@ -12,7 +12,8 @@ self.addEventListener("fetch", (e) => {
   const isPage = e.request.mode === "navigate" || /(\.html|\.js|\.css|\/)$/.test(url.pathname);
   e.respondWith(caches.open(CACHE).then(async (cache) => {
     const cached = await cache.match(e.request);
-    const fresh = fetch(e.request).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; });
+    // 화면·코드는 매번 서버에 "바뀌었나요?" 확인 (GitHub Pages 의 10분 캐시 때문에 새 파일과 옛 파일이 섞이지 않게)
+    const fresh = fetch(e.request, { cache: isPage ? "no-cache" : "default" }).then((res) => { if (res.ok) cache.put(e.request, res.clone()); return res; });
     if (isPage) return fresh.catch(() => cached);           // 화면·코드: 최신 우선 (인터넷 없으면 저장본)
     return cached || fresh.catch(() => cached);             // 데이터: 저장본 우선
   }));
