@@ -10,6 +10,7 @@
  *  - 랜드마크(config.js landmarks): 이름으로 찾아서 재질·모양을 따로 (벽돌 캠퍼스, 유리 컨벤션, 위로 갈수록 좁아지는 타워 등)
  * 반경 밖의 건물과, 줌이 낮을 때는 원래의 색 블록(buildings.js)이 그대로 보여요.
  * 데이터는 같은 OpenStreetMap 타일: 건물 바닥 모양·높이 + 토지이용(주거지역) + 장소 이름(POI).
+ * floors.js 가 있으면 국토교통부 건물 데이터의 실제 층수·주용도로 높이와 종류를 정해요.
  */
 window.BuildingDetail = (() => {
   const THREE_URL = "https://unpkg.com/three@0.160.0/build/three.module.js";
@@ -20,7 +21,7 @@ window.BuildingDetail = (() => {
 
   let map = null, THREE = null, srcId = null, renderer = null, scene = null, camera = null;
   let M = null, group = null, origin = null, scale = 1, theme = "day", lights = null;
-  let shown = new Set(), lastKey = "", busy = false, timer = 0, enabled = true;
+  let shown = new Set(), lastKey = "", busy = false, timer = 0, enabled = true, floorsBusy = false;
 
   /* ---------- 작은 도우미 ---------- */
   const rand = (id, seed = 0) => { let h = (Math.floor(id / 10) * 2654435761 + seed * 40503) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822507) >>> 0; h ^= h >>> 13; return (h >>> 0) / 4294967296; };
@@ -197,12 +198,39 @@ window.BuildingDetail = (() => {
     if (k !== 1) { c.getHSL(hsl); c.setHSL(hsl.h, hsl.s * k, hsl.l); }
     return c;
   };
+  // 건축물대장 주용도 코드(앞 두 자리) → 건물 종류. 층 높이(m)도 종류마다 다르게
+  const FLOOR_H = { house: 3.0, villa: 2.9, apt: 2.9, shop: 3.4, office: 3.8, mall: 4.5, school: 3.6 };
+  function fromUse(b, P, r) {
+    const v = b.vw, use = (v.use || "").slice(0, 2), f = v.floors;
+    let t;
+    if (use === "01") t = { kind: "house", facade: "house", tint: pickOf(P.house, r(1)), pitched: f <= 2 && b.o && b.area / b.o.area > 0.82 && b.o.W > 4 && r(2) < (D().pitchedShare ?? 0.45), hip: r(3) < 0.4 };
+    else if (use === "02") t = f >= 6 ? { kind: "apt", facade: "apt", tint: pickOf(P.apt, r(1)) } : r(12) < 0.4   // 빌라·다세대: 40%는 붉은 벽돌, 나머지는 밝은 외벽 + 주택용 지붕색
+        ? { kind: "shop", facade: "brick", tint: "#f4eee8", roof: pickOf(P.roofFlat, r(5)), villa: true }
+        : { kind: "shop", facade: "shop", tint: pickOf(P.house, r(1)), roof: pickOf(P.roofFlat, r(5)), villa: true };
+    else if (use === "03" || use === "04") t = { kind: "shop", facade: "shop", tint: pickOf(P.shop, r(1)), store: f >= 2 };
+    else if (use === "07") t = b.area > 1500 ? { kind: "mall", facade: "mall", tint: pickOf(P.mall, r(1)) } : { kind: "shop", facade: "shop", tint: pickOf(P.shop, r(1)), store: true };
+    else if (use === "14" || use === "15") t = f >= 6 ? { kind: "office", facade: "office", tint: pickOf(P.office, r(1)), crown: b.area > 300 } : { kind: "shop", facade: "shop", tint: pickOf(P.shop, r(1)), store: true };
+    else if (use === "17" || use === "18") t = { kind: "mall", facade: "mall", tint: pickOf(P.mall, r(1)) };
+    else if (use === "09" || use === "10" || use === "11") t = { kind: "shop", facade: "shop", tint: pickOf(P.mall, r(1)) };
+    else return null;
+    const fh = FLOOR_H[t.villa ? "villa" : t.kind] || 3.2;
+    b.h = v.height > 2 ? v.height : Math.max(3, f * fh);
+    return t;
+  }
+
   function classify(b, ctx) {
     const P = CFG().palette || {};
-    const { rid, area, o, h } = b;
+    const { rid, area, o } = b;
     const r = (s) => rand(rid, s);
     const lm = ctx.landmarkOf(b);
     if (lm) return { ...lm, kind: "landmark" };
+    // 실제 층수·용도 데이터(floors.js)가 있으면 그걸로 (위로 쌓인 타워 조각은 OSM 모양 유지)
+    if (b.vw && b.vw.floors > 0 && b.minH < 0.5 && !b.stacked) {
+      const t = fromUse(b, P, r);
+      if (t) { b.hDefault = false; return t; }
+      b.h = b.vw.height > 2 ? b.vw.height : Math.max(3, b.vw.floors * 3.2); b.hDefault = false;   // 용도를 모르면 높이만
+    }
+    const h = b.h;
     const res = ctx.residential(b.c);
     const rect = o ? area / o.area : 0, aspect = o ? o.L / Math.max(o.W, 1) : 1;
     // 공중에 뜬 부분(building:part — 위로 갈수록 들어가는 고층 타워, 구름다리 등): 높이에 맞는 벽
@@ -341,6 +369,13 @@ window.BuildingDetail = (() => {
         if (inside(c, big.outer) && ++n >= 2) { big.skip = true; break; }
       }
     }
+    // 실제 층수 데이터 붙이기 + 위로 쌓인 조각(building:part)의 바닥 건물 표시
+    const F = window.BuildingFloors;
+    const lifted = list.filter((p) => p.minH > 0.5);
+    for (const p of list) {
+      if (F) p.vw = F.match(p.lnglat[0], p.lnglat[1]);
+      if (lifted.length && p.minH < 0.5 && p.h > 20) p.stacked = lifted.some((q) => q.id !== p.id && inside(q.c, p.outer));
+    }
     return { list, O, s, toLocal, ctr };
   }
 
@@ -395,6 +430,13 @@ window.BuildingDetail = (() => {
     const key = `${Math.round(c.lng * 111000 / step)}:${Math.round(c.lat * 111000 / step)}:${z > 16.5 ? 1 : 0}`;
     if (key === lastKey && group) return;
     if (!map.areTilesLoaded()) { schedule(400); return; }      // 타일이 다 올 때까지 기다렸다가
+    // 실제 층수 데이터: 주변 칸을 받아오고, 새로 받으면 다시 그림 (처음엔 짐작한 높이로 먼저 보여줌)
+    if (window.BuildingFloors && !floorsBusy) {
+      floorsBusy = true;
+      window.BuildingFloors.ensure(c.lng, c.lat, D().radius || 800)
+        .then((n) => { floorsBusy = false; if (n > 0) { lastKey = ""; schedule(50); } })
+        .catch(() => { floorsBusy = false; });
+    }
     busy = true;
     try {
       const { list, O, s, toLocal } = collect();
