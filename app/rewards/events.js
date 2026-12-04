@@ -5,7 +5,7 @@
   let run, meterShown = -1, noticeTimer;
   const el = id => document.getElementById('sfre-' + id);
   const total = rows => rows.reduce((sum, row) => sum + row.amount, 0);
-  function start(kind) {
+  function start(kind, route) {
     clearTimeout(noticeTimer);
     meterShown = -1;
     run = {
@@ -13,6 +13,7 @@
       mode: kind === 'gps' ? 'gps' : 'demo', active: true, meters: 0, lastDistance: 0,
       lastFix: null, next: 1, pending: null, rows: [], error: false, retryAt: 0
     };
+    window.SafloMissions?.start(kind, run.id, route);
     el('panel').hidden = el('summary').hidden = false;
     el('notice').textContent = '';
     el('history').open = false;
@@ -88,8 +89,9 @@
       noticeTimer = setTimeout(() => { n.textContent = ''; }, 3500);
     }
   }
-  function distance(cumulative, fix, point, along) {
+  function distance(cumulative, fix, point, along, activeSeconds) {
     if (!run?.active || !Number.isFinite(cumulative) || cumulative < run.lastDistance) return;
+    const previousPoint = run.point;
     run.point = point;
     const delta = cumulative - run.lastDistance;
     run.lastDistance = cumulative;
@@ -103,6 +105,7 @@
       const seconds = (time - previous) / 1000;
       if (seconds <= 0 || seconds > 30 || delta / seconds > 7 || delta / seconds < .5) return;
     }
+    if (run.mode === "gps") window.SafloMissions?.move(delta, previousPoint, point, fix.timestamp, activeSeconds);
     run.meters += delta;
     settle();
     if (run.mode === 'demo' && Number.isFinite(along)) {
@@ -110,12 +113,18 @@
     }
     renderDistance();
   }
-  function end() {
+  function end(activeSeconds) {
     if (!run?.active) return;
     run.active = false;
     settle(true);
+    window.SafloMissions?.finish(activeSeconds);
   }
-  el('retry').onclick = () => run && settle(true);
+  window.addEventListener('sf-mission-paid', () => { if (run?.mode === 'gps') refresh(); });
+  el('retry').onclick = () => {
+    if (!run) return;
+    settle(true);
+    if (run.mode === 'gps' && !run.active) window.SafloMissions?.refresh();
+  };
   window.addEventListener('storage', e => { if (run && wallet.changed(run.mode, e.key)) refresh(); });
   window.SafloDistanceEvents = Object.freeze({stepMeters:rule.meters, start, distance, end, resetFix() { if (run) run.lastFix = null; }});
 })();

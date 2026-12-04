@@ -235,6 +235,7 @@
   .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
   .maplibregl-ctrl-attrib-button { filter: invert(1); }
 </style>
+<style>.sf-missions{margin:12px 0;padding:14px 16px;border-radius:16px;background:#242629;color:#fafafa;text-align:left}.sf-missions summary{cursor:pointer;font-weight:700}.sf-missions p{font-size:14px;line-height:1.5;margin:10px 0}.sf-missions .paid{color:#d5ef83}</style>
 <link rel="stylesheet" href="rewards/events.css?v=shophalo2">
 </head>
 <body>
@@ -267,6 +268,7 @@
       <div class="tile"><i>화장실</i><b class="num" id="hToilet">–</b></div>
     </div>
     <div class="legend" id="legend"></div>
+    <details class="sf-missions"><summary>🪙 일일 · 주간 미션</summary><div data-sf-missions></div></details>
     <div class="sec"><h2>오늘의 코스</h2></div>
     <div class="qgrid" id="quickGrid">
     <button class="row" id="courseRow" disabled>
@@ -307,6 +309,7 @@
       <div class="cc"><div class="ico">🚻</div><b id="cToilet">–</b><small>코스 150m 안 화장실</small></div>
       <button class="start" id="btnStart">START<small id="startSub">4배속 미리 달리기</small></button>
     </div>
+    <button class="bigbtn" id="missionCourseGps">이 코스에서 GPS로 달리기</button>
   </div>
 </section>
 
@@ -366,6 +369,7 @@
       <details id="sfre-history"><summary>코인 획득 내역</summary><ul id="sfre-list"></ul></details>
       <button id="sfre-retry" hidden>코인 저장 다시 시도</button>
     </section>
+    <details class="sf-missions"><summary>🪙 미션 진행 및 보상</summary><div data-sf-missions></div></details>
     <button class="bigbtn" id="btnHome">홈으로</button>
   </div>
 </section>
@@ -397,7 +401,8 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="rewards/wallet.js?v=20261126"></script>
 <script src="rewards/course-coins.js?v=shophalo1"></script>
-<script src="rewards/events.js?v=coinmap1"></script>
+<script src="rewards/missions.js?v=1"></script>
+<script src="rewards/events.js?v=missions1"></script>
 <script src="safety.js"></script><!-- 안전시설 레이어 (없어도 앱 동작) -->
 <script src="night_toilet.js"></script><!-- 밤 안심 화장실 (없어도 앱 동작) -->
 <script src="watch_notify.js"></script><!-- 워치 알림: 다음 화장실 (없어도 앱 동작) -->
@@ -1118,6 +1123,7 @@
     state.startPin.remove(); state.endPin.remove(); state.kmTag.remove();
     window.CourseGap?.clear();
   }
+  let missionRoute = null;
   async function openCourse() {
     const reg = state.cur && await loadRegion(state.cur).catch(() => null);
     if (!reg || !reg.route) return toast("이 지역은 추천 코스가 없어요");
@@ -1137,6 +1143,7 @@
     window.SafetyLayer?.onCourse(reg.variant && reg.variant !== "base" ? null : state.cur);   // 코스 안전 정보 (기존 추천 코스 기준 자료)
     show("course");
     drawCourse(reg.route);
+    $("missionCourseGps").onclick = () => { missionRoute = reg.route; startGps(); };
     window.CourseGap?.course(reg);                                    // 화장실 없는 가장 긴 구간
     window.CoursePicker?.compare(reg);                                // 기존 추천 / 시설 접근 / 고른 코스 비교표
     state.map.setPaintProperty("course-line", "line-opacity", 1);
@@ -1163,7 +1170,7 @@
       tick();
     });
   }
-  function beginRun(kind) {
+  function beginRun(kind, route = null) {
     state.stepsOn = false; $("stepLine").hidden = true;
     state.nav = kind; state.dist = 0; state.climb = 0; state.lastAlt = null; state.trace = []; state.paused = false;
     state.clock = { acc: 0, since: performance.now() };
@@ -1176,7 +1183,7 @@
     }
     $("pausedTag").hidden = true; $("btnPause").classList.remove("paused"); setPauseIcon(false);
     if (kind === "gps") window.SafloCourseCoins?.show(state.map, null);
-    window.SafloDistanceEvents?.start(kind);
+    window.SafloDistanceEvents?.start(kind, route);
     show("run");
     clearInterval(state.clockTimer);
     state.clockTimer = setInterval(() => { $("sTime").textContent = fmtTime(clockSec()); broadcastTick(); }, 250);
@@ -1199,7 +1206,7 @@
     broadcastTick(true);
   }
   function stopTracking() {
-    window.SafloDistanceEvents?.end();
+    window.SafloDistanceEvents?.end(state.nav ? clockSec() : 0);
     window.SafloCourseCoins?.clear();
     if (state.watchId != null) navigator.geolocation.clearWatch(state.watchId);
     state.watchId = null; cancelAnimationFrame(state.raf); clearInterval(state.clockTimer); clearInterval(state.demoTimer); stopMotion();
@@ -1248,7 +1255,7 @@
       state.lastUpdAt = now;
       if (!state.paused) {
         if (moved < 50) state.dist += moved;
-        window.SafloDistanceEvents?.distance(state.dist, gpsFix, pos, state.demoS);
+        window.SafloDistanceEvents?.distance(state.dist, gpsFix, pos, state.demoS, clockSec());
         if (moved / dt > 0.8) state.lastMoveAt = now;                 // 초속 0.8m 넘게 움직일 때만 '달리는 중'
         const lastT = state.trace[state.trace.length - 1];
         if (!lastT || haversine(lastT, pos) > 3) state.trace.push(pos);
@@ -1458,6 +1465,7 @@
   }
   function runGps() {
     $("perm").hidden = true;
+    const route = state.screen === "course" ? missionRoute : null;
     let phase = "find", prev = null, heading = 0;
     toast("내 위치를 찾는 중…", 3000);
     state.watchId = navigator.geolocation.watchPosition(async (p) => {
@@ -1474,7 +1482,9 @@
         phase = "count"; setCurrent(code, true);
         state.map.jumpTo({ center: pos, pitch: 55, zoom: 17 });
         await countdown();
-        clearCourse(); state.courseThin = null; state.demoTotal = 0; beginRun("gps"); phase = "run";
+        clearCourse();
+        if (route) drawCourse(route);
+        state.courseThin = route ? thin(route, 400) : null; state.demoTotal = 0; beginRun("gps", route); phase = "run";
         (state.gpsMotion || Promise.resolve(false)).then((ok) => {
           if (!ok || state.nav !== "gps") return;
           state.stepsOn = true; $("stepLine").hidden = false; $("stepN").textContent = "0"; $("stepCad").textContent = "–";
