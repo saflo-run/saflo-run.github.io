@@ -258,7 +258,7 @@
     <div class="sheet-body" id="sheetBody">
     <div class="sec"><h2>이 지역 러닝 환경</h2>
       <div class="seg" role="group" aria-label="길 색 기준">
-        <button id="segSlope" aria-pressed="true">경사도</button><button id="segRun" aria-pressed="false">길 등급</button>
+        <button id="segPlain" aria-pressed="true">기본</button><button id="segSlope" aria-pressed="false">경사도</button><button id="segRun" aria-pressed="false">길 등급</button>
       </div>
     </div>
     <div class="grid4">
@@ -415,6 +415,7 @@
 <script src="shop/loader.js"></script>
 <script src="run_art.js"></script><!-- 러닝 아트: 달린 길을 그림으로 (없어도 앱 동작) -->
 <script src="landmarks.js"></script><!-- 랜드마크 라벨: 역·다리·강·공원·병원 등 (없어도 앱 동작) -->
+<script src="buildings/config.js"></script><script src="buildings/buildings.js"></script><script src="buildings/floors.js"></script><script src="buildings/detail3d.js"></script><!-- 실제에 가까운 3D 건물 (없어도 앱 동작) -->
 <script src="route_planner.js"></script><!-- 출발지→목적지 길 찾기 (없어도 앱 동작) -->
 <script src="run_guide.js"></script><!-- 대회 일정 · 전국 추천 코스 (없어도 앱 동작) -->
 <script>
@@ -426,6 +427,7 @@
   const SLOPE = { 0: ["평지 <3%", "#2fbf71"], 1: ["완만 3~6%", "#9be15d"], 2: ["경사 6~10%", "#ffa94d"],
                   3: ["급경사 ≥10%", "#ff6b6b"], 8: ["다리·터널", "#868e96"], 9: ["정보 없음", "#5c636a"] };
   const RUN = { A: ["러닝 전용로", "#ff8a3d"], B: ["러닝 가능 길", "#5b8cff"] };
+  const PLAIN = { A: "#d6ecc9", B: "#9aaca3" };          // 기본: 차분한 한 가지 색 (전용로만 조금 밝게)
   const nightOK = (t) => !window.NightToilet || window.NightToilet.ok(t);   // 밤 안심모드: 밤에 닫힌 화장실 제외
   const POI = { toilet: ["🚻", "#3ddc97", "화장실"], water: ["💧", "#4dabf7", "음수대"],
                 store: ["🏪", "#ffa94d", "편의점"], police: ["👮", "#b197fc", "경찰"] };
@@ -437,7 +439,7 @@
   const KOREA = { center: [127.8, 36.0], zoom: 5.9 };
 
   const $ = (id) => document.getElementById(id);
-  const state = { screen: "home", mode: "slope", nav: null, pos: null, heading: 0, camBearing: 0,
+  const state = { screen: "home", mode: "plain", nav: null, pos: null, heading: 0, camBearing: 0,
                   dist: 0, climb: 0, lastAlt: null, toilets: [], trace: [], paused: false,
                   clock: { acc: 0, since: null }, regions: null, byCode: {}, loaded: new Map(), loading: new Map(), cur: null };
 
@@ -587,7 +589,9 @@
   // ---------- 지도 스타일 ----------
   const colorExpr = () => state.mode === "slope"
     ? ["match", ["get", "s"], 0, SLOPE[0][1], 1, SLOPE[1][1], 2, SLOPE[2][1], 3, SLOPE[3][1], 8, SLOPE[8][1], SLOPE[9][1]]
+    : state.mode === "plain" ? ["match", ["get", "r"], "A", PLAIN.A, PLAIN.B]
     : ["match", ["get", "r"], "A", RUN.A[1], RUN.B[1]];
+  const runOpacity = () => (state.screen === "course" || state.screen === "done" ? .3 : state.mode === "plain" ? .7 : .8);
   const widthExpr = ["interpolate", ["exponential", 1.5], ["zoom"],
     11, ["match", ["get", "r"], "A", .8, .4], 14, ["match", ["get", "r"], "A", 2, 1],
     16, ["match", ["get", "r"], "A", 4, 2], 18, ["match", ["get", "r"], "A", 8, 4], 20, ["match", ["get", "r"], "A", 16, 8]];
@@ -665,15 +669,17 @@
     }
   }
   function renderLegend() {
-    const items = state.mode === "slope" ? [0, 1, 2, 3].map((k) => SLOPE[k]) : [RUN.A, RUN.B];
+    const items = state.mode === "slope" ? [0, 1, 2, 3].map((k) => SLOPE[k]) : state.mode === "plain" ? [["러닝 전용로", PLAIN.A], ["러닝 가능 길", PLAIN.B]] : [RUN.A, RUN.B];
     $("legend").innerHTML = items.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join("") +
-      `<span>🚻 💧 🏪 👮 시설</span>`;
+      (state.mode === "plain" ? `<span style="color:var(--ink-2)">길을 누르면 경사가 보여요 · 색으로 보려면 경사도</span>` : "") +
+      `<span>🚻 💧 👮 시설</span>`;
+    $("segPlain").setAttribute("aria-pressed", state.mode === "plain");
     $("segSlope").setAttribute("aria-pressed", state.mode === "slope");
-    $("segRun").setAttribute("aria-pressed", state.mode !== "slope");
+    $("segRun").setAttribute("aria-pressed", state.mode === "run");
   }
   function setMode(m) {
     state.mode = m; renderLegend();
-    if (state.map?.getLayer("run-inner")) state.map.setPaintProperty("run-inner", "line-color", colorExpr());
+    if (state.map?.getLayer("run-inner")) { state.map.setPaintProperty("run-inner", "line-color", colorExpr()); state.map.setPaintProperty("run-inner", "line-opacity", runOpacity()); }
   }
 
   // ---------- 화면 전환 ----------
@@ -778,7 +784,7 @@
     state.screen = name;
     for (const s of ["home", "course", "run", "done"]) $(s).hidden = s !== name;
     if (state.map.getLayer("run-inner"))                        // 코스·기록을 볼 땐 주변 길을 흐리게
-      state.map.setPaintProperty("run-inner", "line-opacity", name === "course" || name === "done" ? .3 : .8);
+      state.map.setPaintProperty("run-inner", "line-opacity", runOpacity());
     state.map.setPadding(padFor(name));
   }
 
@@ -946,7 +952,7 @@
       map.addSource("course", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addSource("trace", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "run-inner", type: "line", source: "run", minzoom: 10.5, layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": colorExpr(), "line-width": widthExpr, "line-opacity": .8 } }, firstSymbol);
+        paint: { "line-color": colorExpr(), "line-width": widthExpr, "line-opacity": runOpacity() } }, firstSymbol);
       map.addLayer({ id: "course-glow", type: "line", source: "course", layout: { "line-cap": "round", "line-join": "round" },
         paint: { "line-color": LIME, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 8, 17, 22], "line-blur": 8, "line-opacity": .35 } });
       map.addLayer({ id: "course-line", type: "line", source: "course", layout: { "line-cap": "round", "line-join": "round" },
@@ -983,7 +989,7 @@
         const p = e.features[0].properties;
         const g = p.g === null || p.g === undefined || p.g === "null" ? "" : ` · 경사 ${Math.abs(+p.g).toFixed(1)}%`;
         new maplibregl.Popup({ closeButton: false }).setLngLat(e.lngLat)
-          .setHTML(`<b>${RUN[p.r][0]}</b>${p.n ? " · " + p.n : ""}<br>${SLOPE[p.s][0]}${g}`).addTo(map);
+          .setHTML(`<b>${RUN[p.r][0]}</b>${p.n ? " · " + p.n : ""}<br><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${SLOPE[p.s][1]}"></i>${SLOPE[p.s][0]}${g}`).addTo(map);
       });
       // 화장실 팝업: 이름 + 밤 개방·비상벨·CCTV (공공데이터 화장실만 추가 정보 있음)
       function poiPopup(p) {
@@ -1044,6 +1050,7 @@
       try { window.RunArt?.init(map, state); } catch (e) { console.error("러닝 아트", e); }
       try { window.RunGuide?.init(map, state); } catch (e) { console.error("러닝 가이드", e); }
       try { window.LandmarkLayer?.init(map); } catch (e) { console.error("랜드마크", e); }
+      try { window.Buildings?.init(map); } catch (e) { console.error("3D 건물", e); }
       try { window.RoutePlanner?.init(map, state, { openCourse, decode, show, loadRegion, setCurrent }); } catch (e) { console.error("길 찾기", e); }
 
       const q = new URLSearchParams(location.search).get("r");
@@ -1053,9 +1060,10 @@
     });
 
     // ---------- 버튼 ----------
+    $("segPlain").onclick = () => setMode("plain");
     $("segSlope").onclick = () => setMode("slope");
     $("segRun").onclick = () => setMode("run");
-    $("btnMode").onclick = () => { setMode(state.mode === "slope" ? "run" : "slope"); toast(state.mode === "slope" ? "길 색: 경사도" : "길 색: 러닝 전용로 / 가능 길", 1800); };
+    $("btnMode").onclick = () => { setMode({ plain: "slope", slope: "run", run: "plain" }[state.mode]); toast({ plain: "길 색: 기본", slope: "길 색: 경사도", run: "길 색: 러닝 전용로 / 가능 길" }[state.mode], 1800); };
     $("courseRow").onclick = () => (window.CoursePicker ? window.CoursePicker.open() : openCourse());   // 코스 여러 개 → 조건 골라 추천
     $("courseBack").onclick = closeCourse;
     $("btnStart").onclick = () => (motionCapable() ? ($("modeSheet").hidden = false) : startDemo("demo"));
@@ -1313,7 +1321,7 @@
     const fs = map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ["run-inner"] });
     if (fs.length) {
       const f = fs[0].properties;
-      $("roadChip").style.background = state.mode === "slope" ? SLOPE[f.s][1] : RUN[f.r][1];
+      $("roadChip").style.background = state.mode === "run" ? RUN[f.r][1] : SLOPE[f.s][1];
       const g = f.g === null || f.g === undefined || f.g === "null" ? "" : ` ${Math.abs(+f.g).toFixed(1)}%`;
       const sl = f.s === 9 ? "경사 정보 없음" : f.s === 8 ? "다리·터널" : SLOPE[f.s][0].split(" ")[0];
       $("roadTxt").textContent = `${RUN[f.r][0]} · ${sl}${g}${f.n ? " · " + f.n : ""}`;
