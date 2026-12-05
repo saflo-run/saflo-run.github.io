@@ -1,6 +1,6 @@
 // 앱 화면은 항상 최신 버전을 먼저 받고(인터넷이 없으면 저장본),
 // 러닝 데이터는 저장본을 바로 보여주면서 뒤에서 새 버전으로 갱신
-const CACHE = "running-navi-v48";   // 실제 층수 (브이월드 건물 데이터)
+const CACHE = "running-navi-v49";   // 새 캐릭터 상점 (비둘기·참새 등 15종)
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))

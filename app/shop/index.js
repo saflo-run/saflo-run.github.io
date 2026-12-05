@@ -1,42 +1,38 @@
-/* 아바타 · 상점 시작점: 내 위치 마커에 3D 아바타를 붙이고, 상점 화면을 만든다 */
+/* 캐릭터 · 상점 시작점: 내 위치 마커에 캐릭터를 붙이고, 상점 화면과 지역 한정 캐릭터 추적을 시작한다
+ * (index.html 은 그대로: shop/loader.js 가 이 파일을 불러 init(map, state) 를 부름) */
 import * as wallet from "./wallet.js";
-import { createAvatar } from "./avatar3d.js";
+import { createAvatar, preload } from "./avatar.js";
 import { createShopUI } from "./shop-ui.js";
-import { getThumb } from "./thumbs.js";
+import { startRegionTracking } from "./region.js";
+import { CHARACTERS } from "./items.js";
 
-/* 지도 위 내 위치(.me)에 3D 아바타 붙이기. 실패하면 기존 아이콘이 그대로 남아요 */
-async function mountMapAvatar(state) {
+/* 지도 위 내 위치(.me)에 캐릭터. 실패하면 기존 라임색 아이콘이 그대로 남아요 */
+function mountMapAvatar(state) {
   const meEl = state?.meEl;
-  if (!meEl) return;
+  if (!meEl) return null;
   const host = document.createElement("div");
-  host.className = "avatar3d";
+  host.className = "cv-host";
   meEl.appendChild(host);
-  let av;
-  try { av = await createAvatar(host, { width: 84, height: 104 }); }
-  catch (e) { host.remove(); console.warn("3D 아바타를 못 불러와서 기본 아이콘을 써요", e); return; }
-
+  const av = createAvatar(host, { mode: "map" });
   meEl.classList.add("has-avatar");
   const sync = () => av.setMoving(meEl.classList.contains("moving"));      // index.html 이 켜고 끄는 'moving' 을 따라감
   new MutationObserver(sync).observe(meEl, { attributes: true, attributeFilter: ["class"] });
-  sync();
-  const look = () => av.setLook(wallet.getEquippedItems());
-  look();
+  const look = (info) => av.setChar(wallet.getShownId(), { pop: !!info });
+  look(); sync();
   wallet.subscribe(look);
+  setInterval(() => look(), 60000);                // 저녁 6시·새벽 5시가 지나면 야행성 ↔ 기본 캐릭터 자동 전환
   state.avatar = av;
-}
-
-/* 상점 창 안의 큰 미리보기 (처음 열 때 만들어짐). 입는 모습은 shop-ui.js 가 입어보기까지 합쳐서 정해줌 */
-async function createPreview(host) {
-  try {
-    return await createAvatar(host, { width: 180, height: 220, yaw: 0.5, spin: true, dist: 3.9 });
-  } catch (e) { console.warn("3D 미리보기를 못 불러왔어요", e); return null; }
+  return av;
 }
 
 export function init(map, state) {
-  createShopUI({ createPreview, getThumb });
+  createShopUI();
   mountMapAvatar(state);
+  startRegionTracking(state);
+  setTimeout(() => CHARACTERS.forEach((c) => wallet.isOwned(c.id) && preload(c.id)), 3000);   // 가진 캐릭터 그림은 미리 받아 둠
 }
 
-/* 밖에서 쓸 수 있는 함수 (예: 러닝이 끝나면 window.Shop.addCoins(50)) */
+/* 밖에서 쓰는 함수 (거리 이벤트·미션·후기 보상이 씀): 무료 코인으로 들어가요 */
 export const addCoins = wallet.addCoins;
 export const getCoins = wallet.getCoins;
+export const addPaidCoins = wallet.addPaidCoins;

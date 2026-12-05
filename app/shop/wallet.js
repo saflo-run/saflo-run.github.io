@@ -1,106 +1,119 @@
-/* 러닝코인 지갑 · 보유 아이템 · 착용 상태
- * 지금은 데모라서 이 휴대폰(localStorage)에만 저장해요.
- * 나중에 서버(Firebase 등)로 옮길 때는 이 파일의 load/save 부분만 바꾸면 돼요.
+/* 러닝코인 지갑 · 보유 캐릭터 · 착용 캐릭터 · 지역별 달린 거리
+ * 지금은 데모라서 이 휴대폰(localStorage)에만 저장해요. 서버로 옮길 때는 load/save 만 바꾸면 돼요.
+ *
+ * 코인 두 종류
+ *   - 무료 코인: 달리기·미션·후기 보상 (addCoins)
+ *   - 충전 코인: 충전 화면에서 산 코인 (addPaidCoins)
+ *   saflo_coins 에는 둘을 합친 전체 잔액을 그대로 저장해요 (거리 이벤트·미션 파일이 이 값을 확인함)
+ *   살 때는 충전 코인부터 먼저 써요 → 무료 코인이 최대한 남아서 유니콘(무료 코인 전용)을 사기 쉬움
  */
-import { ITEMS, slotOf } from "./items.js";
+import { CHARACTERS, DEFAULT_ID, charById, isNight } from "./items.js";
 
-const KEY = { coins: "saflo_coins", owned: "saflo_shop_owned", equipped: "saflo_shop_equipped" };
-
+const KEY = {
+  coins: "saflo_coins", paid: "saflo_coins_paid", owned: "saflo_chars_owned", equipped: "saflo_char_equipped",
+  region: "saflo_region_m",
+};
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 못 해도 앱은 계속 */ } },
 };
-const readJSON = (k, fallback) => { try { const v = JSON.parse(store.get(k)); return v ?? fallback; } catch (e) { return fallback; } };
-const itemById = (id) => ITEMS.find((i) => i.id === id);
+const readJSON = (k, fb) => { try { const v = JSON.parse(store.get(k)); return v ?? fb; } catch (e) { return fb; } };
+const int = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
 
-let coins = 0;
-let owned = new Set();
-let equipped = {};          // { 자리: 상품id }  자리 = hair · top · bottom · shoes · acc-head · acc-face · acc-back · acc-wrist
+let coins = 0, paid = 0, owned = new Set(), equipped = DEFAULT_ID, regionM = {};
 const listeners = new Set();
 
 function load() {
-  const c = Math.floor(Number(store.get(KEY.coins)));
-  coins = Number.isFinite(c) && c > 0 ? c : 0;
+  coins = int(store.get(KEY.coins));
+  paid = Math.min(int(store.get(KEY.paid)), coins);
   const o = readJSON(KEY.owned, []);
-  owned = new Set(Array.isArray(o) ? o.filter((id) => itemById(id)) : []);
-  const e = readJSON(KEY.equipped, {});
-  equipped = {};
-  for (const [slot, id] of Object.entries(e && typeof e === "object" ? e : {})) {
-    const it = itemById(id);
-    if (it && slotOf(it) === slot && owned.has(id)) equipped[slot] = id;   // 없어진 상품·다른 자리는 걸러냄
-  }
+  owned = new Set((Array.isArray(o) ? o : []).filter((id) => charById(id)));
+  owned.add(DEFAULT_ID);
+  const e = store.get(KEY.equipped);
+  equipped = e && owned.has(e) ? e : DEFAULT_ID;
+  const r = readJSON(KEY.region, {});
+  regionM = {};
+  for (const [k, v] of Object.entries(r && typeof r === "object" ? r : {})) if (Number.isFinite(+v) && +v > 0) regionM[k] = +v;
 }
 function save() {
   store.set(KEY.coins, String(coins));
+  store.set(KEY.paid, String(paid));
   store.set(KEY.owned, JSON.stringify([...owned]));
-  store.set(KEY.equipped, JSON.stringify(equipped));
+  store.set(KEY.equipped, equipped);
+  store.set(KEY.region, JSON.stringify(regionM));
 }
-function emit() {
-  for (const fn of listeners) { try { fn(); } catch (e) { console.error("상점 알림", e); } }
-}
+function emit(info) { for (const fn of listeners) { try { fn(info); } catch (e) { console.error("캐릭터 상점 알림", e); } } }
 
 load();
-// 다른 탭에서 바뀌면 따라가기
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("storage", (e) => { if (Object.values(KEY).includes(e.key)) { load(); emit(); } });
 }
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
+/* ---- 코인 ---- */
 export const getCoins = () => coins;
-export const isOwned = (id) => owned.has(id);
-export const isEquipped = (id) => { const it = itemById(id); return !!it && equipped[slotOf(it)] === id; };
-
-/* 자리별로 지금 입고 있는 상품 → { hair: 상품, top: 상품, "acc-head": 상품, ... } */
-export function getEquippedItems() {
-  const out = {};
-  for (const [slot, id] of Object.entries(equipped)) out[slot] = itemById(id);
-  return out;
-}
-
-/* 코인 넣기 (충전, 러닝 보상 등) */
-export function addCoins(n) {
+export const getPaidCoins = () => paid;
+export const getFreeCoins = () => coins - paid;
+export function addCoins(n) {                  // 무료 코인 (달리기·미션·후기)
   n = Math.floor(Number(n));
   if (!(n > 0)) return false;
   coins += n; save(); emit();
   return true;
 }
+export function addPaidCoins(n) {              // 충전 코인
+  n = Math.floor(Number(n));
+  if (!(n > 0)) return false;
+  coins += n; paid += n; save(); emit();
+  return true;
+}
 
-/* 구매: 성공하면 바로 착용까지 */
-export function buyItem(id) {
-  const it = itemById(id);
-  if (!it) return { ok: false, reason: "none" };
+/* ---- 캐릭터 ---- */
+export const isOwned = (id) => owned.has(id);
+export const getEquippedId = () => equipped;
+/* 지금 지도에 보일 캐릭터: 야행성은 밤에만 (낮에는 기본 캐릭터) */
+export function getShownId(now = new Date()) {
+  const c = charById(equipped);
+  return c && c.cat === "night" && !isNight(now) ? DEFAULT_ID : equipped;
+}
+/* 살 수 있는지 미리 확인 → { ok } 또는 { ok:false, reason, need } */
+export function canBuy(id, now = new Date()) {
+  const c = charById(id);
+  if (!c || c.cat === "base" || c.cat === "region") return { ok: false, reason: "none" };
   if (owned.has(id)) return { ok: false, reason: "owned" };
-  if (coins < it.price) return { ok: false, reason: "coins", need: it.price - coins };
-  coins -= it.price;
-  owned.add(id);
-  equipped[slotOf(it)] = id;
-  save(); emit();
-  return { ok: true, item: it };
+  if (c.cat === "night" && !isNight(now)) return { ok: false, reason: "night" };
+  if (c.freeOnly && coins - paid < c.price) return { ok: false, reason: "free", need: c.price - (coins - paid) };
+  if (coins < c.price) return { ok: false, reason: "coins", need: c.price - coins };
+  return { ok: true };
+}
+/* 구매: 성공하면 바로 착용까지 */
+export function buyChar(id, now = new Date()) {
+  const chk = canBuy(id, now);
+  if (!chk.ok) return chk;
+  const c = charById(id);
+  if (!c.freeOnly) paid -= Math.min(paid, c.price);     // 충전 코인부터 사용 (무료 코인 전용은 무료 코인에서만)
+  coins -= c.price;
+  owned.add(id); equipped = id;
+  save(); emit({ type: "buy", id });
+  return { ok: true, char: c };
+}
+export function equipChar(id, now = new Date()) {
+  const c = charById(id);
+  if (!c || !owned.has(id)) return { ok: false, reason: "none" };
+  if (c.cat === "night" && !isNight(now)) return { ok: false, reason: "night" };
+  equipped = id; save(); emit({ type: "equip", id });
+  return { ok: true };
 }
 
-export function equipItem(id) {
-  const it = itemById(id);
-  if (!it || !owned.has(id)) return false;
-  equipped[slotOf(it)] = id; save(); emit();
-  return true;
-}
-
-/* slot: 자리 이름 (slotOf(상품)) */
-export function unequip(slot) {
-  if (!equipped[slot]) return false;
-  delete equipped[slot]; save(); emit();
-  return true;
-}
-
-/* 여러 개를 한 번에: 안 가진 건 사고, 가진 건 입기 (입어보기 → "한번에 적용")
- * 코인이 모자라면 아무것도 바꾸지 않아요. */
-export function buyAndEquipAll(ids) {
-  const list = [...new Set(ids)].map(itemById).filter(Boolean);
-  const cost = list.filter((it) => !owned.has(it.id)).reduce((s, it) => s + it.price, 0);
-  if (coins < cost) return { ok: false, reason: "coins", need: cost - coins };
-  coins -= cost;
-  for (const it of list) { owned.add(it.id); equipped[slotOf(it)] = it.id; }
-  save(); emit();
-  return { ok: true, cost };
+/* ---- 지역 한정 ---- */
+export const getRegionMeters = (key) => regionM[key] || 0;
+/* 그 지역에서 달린 거리를 더하고, 새로 얻은 캐릭터 목록을 돌려줌 */
+export function addRegionMeters(key, m) {
+  if (!key || !(m > 0)) return [];
+  regionM[key] = (regionM[key] || 0) + m;
+  const got = CHARACTERS.filter((c) => c.cat === "region" && c.region === key && !owned.has(c.id) && regionM[key] >= c.km * 1000);
+  for (const c of got) owned.add(c.id);
+  save();
+  if (got.length) emit({ type: "unlock", ids: got.map((c) => c.id) });
+  return got;
 }
