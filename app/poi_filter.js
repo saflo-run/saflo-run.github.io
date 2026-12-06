@@ -1,5 +1,5 @@
 /* 시설 켜고 끄기 (담당: 화장실 공공데이터 / 보고서 '문제점 ① 지도 정보 과밀' 해결)
- * 홈 화면 지역 선택 아래에 칩을 두고, 눌러서 화장실·음수대·경찰·신호를 지도에서 켜고 끔 (설정 기억)
+ * 홈 화면 지역 선택 아래에 칩을 두고, 눌러서 화장실·음수대·경찰·신호·AED를 지도에서 켜고 끔 (설정 기억)
  *   - 화장실·음수대·경찰(OSM): 같은 poi 층 안의 종류라 '필터'로 숨김
  *     다른 기능(밤 안심모드, 안전시설 레이어)이 정한 필터는 그대로 두고, 그 위에 '숨긴 종류 빼기'만 덧붙임
  *   - 신호: 안전시설 레이어의 신호 층(sf-signal)을 통째로 보이기/숨기기
@@ -12,8 +12,9 @@ window.PoiFilter = (() => {
     { k: "water", ic: "💧", name: "음수대" },
     { k: "police", ic: "👮", name: "경찰" },
     { k: "signal", ic: "🚦", name: "신호" },
+    { k: "aed", ic: "❤️", name: "AED" },          // 자동심장충격기 (aed.js)
   ];
-  const LAYER_KINDS = { signal: "sf-signal" };   // 층을 통째로 보이기/숨기기
+  const LAYER_KINDS = { signal: "sf-signal", aed: "aed" };   // 층을 통째로 보이기/숨기기
   const POI_LAYERS = ["poi-toilet", "poi-other"];
   const S = { map: null, hidden: new Set(), base: {}, chips: new Map() };
 
