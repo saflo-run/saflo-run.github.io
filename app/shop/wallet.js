@@ -8,10 +8,11 @@
  *   살 때는 충전 코인부터 먼저 써요 → 무료 코인이 최대한 남아서 유니콘(무료 코인 전용)을 사기 쉬움
  */
 import { CHARACTERS, DEFAULT_ID, charById, isNight } from "./items.js";
+import { accById, SLOTS } from "./accessories.js";
 
 const KEY = {
   coins: "saflo_coins", paid: "saflo_coins_paid", owned: "saflo_chars_owned", equipped: "saflo_char_equipped",
-  region: "saflo_region_m",
+  region: "saflo_region_m", accOwned: "saflo_acc_owned", accOn: "saflo_acc_equipped",
 };
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -21,6 +22,7 @@ const readJSON = (k, fb) => { try { const v = JSON.parse(store.get(k)); return v
 const int = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
 
 let coins = 0, paid = 0, owned = new Set(), equipped = DEFAULT_ID, regionM = {};
+let accOwned = new Set(), accOn = {};          // accOn: { eyes: id, head: id, neck: id, chest: id }
 const listeners = new Set();
 
 function load() {
@@ -34,6 +36,11 @@ function load() {
   const r = readJSON(KEY.region, {});
   regionM = {};
   for (const [k, v] of Object.entries(r && typeof r === "object" ? r : {})) if (Number.isFinite(+v) && +v > 0) regionM[k] = +v;
+  const ao = readJSON(KEY.accOwned, []);
+  accOwned = new Set((Array.isArray(ao) ? ao : []).filter((id) => accById(id)));
+  const on = readJSON(KEY.accOn, {});
+  accOn = {};
+  for (const slot of SLOTS) { const id = on && on[slot]; const a = accById(id); if (a && a.slot === slot && accOwned.has(id)) accOn[slot] = id; }
 }
 function save() {
   store.set(KEY.coins, String(coins));
@@ -41,6 +48,8 @@ function save() {
   store.set(KEY.owned, JSON.stringify([...owned]));
   store.set(KEY.equipped, equipped);
   store.set(KEY.region, JSON.stringify(regionM));
+  store.set(KEY.accOwned, JSON.stringify([...accOwned]));
+  store.set(KEY.accOn, JSON.stringify(accOn));
 }
 function emit(info) { for (const fn of listeners) { try { fn(info); } catch (e) { console.error("캐릭터 상점 알림", e); } } }
 
@@ -116,4 +125,41 @@ export function addRegionMeters(key, m) {
   save();
   if (got.length) emit({ type: "unlock", ids: got.map((c) => c.id) });
   return got;
+}
+
+/* ---- 소품 (악세사리) ----
+ * 자리(눈·머리·목·가슴)마다 하나씩 동시에 착용. 같은 자리 소품을 착용하면 원래 것과 바뀌어요.
+ * 소품은 어떤 캐릭터로 바꿔도 그대로 착용돼요. */
+export const isAccOwned = (id) => accOwned.has(id);
+export const getAccLook = () => ({ ...accOn });              // { eyes: id, head: id, ... }
+export const isAccOn = (id) => { const a = accById(id); return !!a && accOn[a.slot] === id; };
+export function canBuyAcc(id) {
+  const a = accById(id);
+  if (!a) return { ok: false, reason: "none" };
+  if (accOwned.has(id)) return { ok: false, reason: "owned" };
+  if (coins < a.price) return { ok: false, reason: "coins", need: a.price - coins };
+  return { ok: true };
+}
+/* 구매: 성공하면 바로 착용까지 */
+export function buyAcc(id) {
+  const chk = canBuyAcc(id);
+  if (!chk.ok) return chk;
+  const a = accById(id);
+  paid -= Math.min(paid, a.price);                       // 충전 코인부터 사용
+  coins -= a.price;
+  accOwned.add(id); accOn[a.slot] = id;
+  save(); emit({ type: "accBuy", id });
+  return { ok: true, acc: a };
+}
+export function equipAcc(id) {
+  const a = accById(id);
+  if (!a || !accOwned.has(id)) return { ok: false, reason: "none" };
+  accOn[a.slot] = id; save(); emit({ type: "accEquip", id });
+  return { ok: true };
+}
+export function unequipAcc(slotOrId) {
+  const slot = accById(slotOrId)?.slot || slotOrId;
+  if (!accOn[slot]) return { ok: false };
+  delete accOn[slot]; save(); emit({ type: "accOff", slot });
+  return { ok: true };
 }

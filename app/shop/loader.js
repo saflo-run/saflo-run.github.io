@@ -5,12 +5,12 @@
 (() => {
   const base = new URL("./", document.currentScript.src).href;
   const css = document.createElement("link");
-  css.rel = "stylesheet"; css.href = base + "shop.css?v=chars2";
+  css.rel = "stylesheet"; css.href = base + "shop.css?v=acc1";
   document.head.appendChild(css);
 
   window.Shop = {
     init(map, state) {
-      return import(base + "index.js?v=chars2").then((m) => {
+      return import(base + "index.js?v=acc1").then((m) => {
         window.Shop.addCoins = m.addCoins;      // 무료 코인 지급: window.Shop.addCoins(숫자)  (달리기·미션·후기 보상)
         window.Shop.getCoins = m.getCoins;
         window.Shop.addPaidCoins = m.addPaidCoins;

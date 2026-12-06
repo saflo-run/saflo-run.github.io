@@ -17,7 +17,10 @@ function mountMapAvatar(state) {
   meEl.classList.add("has-avatar");
   const sync = () => av.setMoving(meEl.classList.contains("moving"));      // index.html 이 켜고 끄는 'moving' 을 따라감
   new MutationObserver(sync).observe(meEl, { attributes: true, attributeFilter: ["class"] });
-  const look = (info) => av.setChar(wallet.getShownId(), { pop: !!info });
+  const look = (info) => {
+    av.setChar(wallet.getShownId(), { pop: !!info });
+    av.setLook(wallet.getAccLook(), { pop: !!info && String(info.type).startsWith("acc") });   // 소품 (자리별)
+  };
   look(); sync();
   wallet.subscribe(look);
   setInterval(() => look(), 60000);                // 저녁 6시·새벽 5시가 지나면 야행성 ↔ 기본 캐릭터 자동 전환

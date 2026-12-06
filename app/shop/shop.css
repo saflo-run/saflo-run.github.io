@@ -6,6 +6,11 @@
 .cv-body { position: absolute; inset: 0; transform-origin: 50% 100%; }
 .cv-body img { width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none;
   filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+/* 소품: 캐릭터 그림과 같은 칸(.cv-art) 위에 겹쳐요. 위치·크기는 accessories.js 의 ANCHORS 로 계산 */
+.cv-art { position: absolute; inset: 0; }
+.cv-acc { position: absolute; inset: 0; pointer-events: none; }
+.cv-body .cv-acc img { position: absolute; width: auto; height: auto; object-fit: contain; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.28)); }
+.cv-body .cv-acc img[hidden] { display: none; }
 /* 발밑 그림자 */
 .cv-shadow { position: absolute; left: 50%; bottom: 1%; width: 58%; height: 10%; margin-left: -29%; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(0,0,0,.45), rgba(0,0,0,0)); transform-origin: 50% 50%; }
@@ -114,6 +119,11 @@
 .sp-fit-t { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; color: var(--lime); }
 .sp-fit-reset { height: 32px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 800; background: var(--card-2); color: var(--ink); }
 
+/* 캐릭터 | 소품 바꾸기 */
+.sp-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 16px 8px; padding: 4px; border-radius: 14px; background: var(--card); flex: none; }
+.sp-mode button { height: 38px; border-radius: 11px; font-weight: 800; font-size: 15px; color: var(--ink-2); background: transparent; }
+.sp-mode button[aria-pressed="true"] { background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--lime); }
+.sp-mode button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .sp-tabs { display: flex; gap: 6px; padding: 0 16px 8px; overflow-x: auto; scrollbar-width: none; flex: none; }
 .sp-tabs::-webkit-scrollbar { display: none; }
 .sp-tabs button { flex: none; height: 36px; padding: 0 14px; border-radius: 12px; background: var(--card); color: var(--ink-2); font-weight: 700; font-size: 14px; }
@@ -142,6 +152,11 @@
 .rank-legend .sp-rank { background: linear-gradient(90deg, #ff8fd1, #ffd43b, #74c0fc); color: #1a1a1a; }
 .rank-night .sp-rank { background: #3b4aa8; }
 .rank-region .sp-rank { background: #1f7a8c; }
+/* 소품 카드: 소품 그림은 조금 작게, 입어보는 중 표시 */
+.sp-acc .sp-img { --rk: #4a4152; }
+.sp-acc.rank-legend .sp-img { --rk: #6a3f73; }
+.sp-acc .sp-img img { width: 76%; height: 76%; margin: 12%; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+.sp-tryon { position: absolute; right: 6px; bottom: 6px; padding: 2px 7px; border-radius: 8px; background: var(--lime); color: var(--lime-ink); font-size: 10px; font-weight: 800; }
 /* I. 아직 못 얻은 지역 캐릭터: 검은 실루엣 + 자물쇠 */
 .sp-card.locked .sp-img img { filter: brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.35)); opacity: .82; }
 .sp-lock { position: absolute; right: 8px; bottom: 8px; font-size: 20px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }

@@ -2,14 +2,18 @@
  *   const av = createAvatar(칸, { mode: "map" | "preview" });
  *   av.setChar(id, { pop })   캐릭터 바꾸기 (pop: 뿅 튀어나오는 효과)
  *   av.setMoving(true|false)  달리기 동작 (통통 걷기 / 헤엄, 효과)
+ *   av.setLook({ eyes, head, neck, chest })  소품 착용 (자리별 소품 id, 없으면 빈 자리)
  *   av.destroy()
  * 방향: 지도(map) — 멈춤: 정면, 달릴 때: 뒷모습 (지도가 달리는 방향을 위로 돌려주기 때문에 앞으로 달려가는 모습)
  *       미리보기(preview) — 정면 → 옆 → 뒤 → 옆(반대) 순서로 빙글 돌기
  */
 import { charById, sizeOf, MAX_SIZE } from "./items.js";
+import { accById, placeOf, SLOTS } from "./accessories.js";
 
 const IMG = new URL("./img/chars/", import.meta.url).href;
 const src = (id, view) => `${IMG}${id}_${view}.webp`;
+const ACC = new URL("./img/acc/", import.meta.url).href;
+export const accImg = (id, view = "thumb") => `${ACC}${id}_${view}.webp`;
 const reduce = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const cache = new Set();
 export function preload(id) {
@@ -18,6 +22,10 @@ export function preload(id) {
   if (c.runImg) { const u = src(c.runImg, "front"); if (!cache.has(u)) { cache.add(u); new Image().src = u; } }
 }
 export const charImg = (id, view = "front") => src(id, view);
+export function preloadAcc(aid) {
+  const a = accById(aid); if (!a) return;
+  for (const v of a.views) { const u = accImg(aid, v); if (!cache.has(u)) { cache.add(u); new Image().src = u; } }
+}
 
 const TURN = [["front", 1], ["side", 1], ["back", 1], ["side", -1]];   // 미리보기 돌기 순서 ( -1 = 좌우 반전)
 
@@ -26,9 +34,11 @@ export function createAvatar(host, opts = {}) {
   const root = document.createElement("div");
   root.className = `cv cv-${mode}`;
   root.innerHTML = `<div class="cv-fx cv-fx-back"></div><div class="cv-shadow"></div><div class="cv-ripple"><i></i><i></i></div>
-    <div class="cv-body"><img alt="" draggable="false"></div><div class="cv-fx cv-fx-front"></div><div class="cv-burst"></div>`;
+    <div class="cv-body"><div class="cv-art"><img alt="" draggable="false"><div class="cv-acc"></div></div></div><div class="cv-fx cv-fx-front"></div><div class="cv-burst"></div>`;
   host.appendChild(root);
-  const img = root.querySelector("img"), body = root.querySelector(".cv-body");
+  const img = root.querySelector("img"), body = root.querySelector(".cv-body"), art = root.querySelector(".cv-art");
+  const accBox = root.querySelector(".cv-acc");
+  let look = {};
   const fxBack = root.querySelector(".cv-fx-back"), fxFront = root.querySelector(".cv-fx-front"), burst = root.querySelector(".cv-burst");
   let id = null, moving = false, turnI = 0, turnT = null, sparkT = null, alive = true;
   body.addEventListener("animationend", (e) => { if (e.animationName === "cvPop") body.classList.remove("pop"); });   // 뿅이 끝나면 다시 걷기 동작
@@ -44,8 +54,24 @@ export function createAvatar(host, opts = {}) {
     let file = src(id, v);
     if (v === "front" && moving && c.runImg) file = src(c.runImg, "front");   // 고양이: 달릴 때 웃는 얼굴
     if (img.getAttribute("src") !== file) img.src = file;
-    img.style.transform = flip < 0 ? "scaleX(-1)" : "";
+    art.style.transform = flip < 0 ? "scaleX(-1)" : "";      // 소품도 캐릭터와 같이 뒤집힘
     img.alt = c.name;
+    drawAcc(v);
+  }
+  /* 소품: 캐릭터 그림 위에 자리(눈·머리·목·가슴)마다 한 장씩. 그 방향 그림이 없으면 숨김 (예: 뒷모습의 안경) */
+  function drawAcc(v) {
+    for (const slot of SLOTS) {
+      let el = accBox.querySelector(`[data-slot="${slot}"]`);
+      const a = accById(look[slot]);
+      const p = a && placeOf(id, v, a);
+      if (!p) { if (el) el.hidden = true; continue; }
+      if (!el) { el = document.createElement("img"); el.alt = ""; el.draggable = false; el.dataset.slot = slot; accBox.appendChild(el); }
+      const file = accImg(a.id, v);
+      if (el.getAttribute("src") !== file) el.src = file;
+      el.hidden = false;
+      el.style.left = `${p.x - p.w}%`; el.style.top = `${p.y - p.w}%`;
+      el.style.width = el.style.height = `${p.w * 2}%`;
+    }
   }
   function fireflies(on) {
     fxBack.querySelectorAll(".ff").forEach((e) => e.remove());
@@ -111,6 +137,14 @@ export function createAvatar(host, opts = {}) {
       if (changed && o.pop) pop();
     },
     setMoving(v) { v = !!v; if (v === moving) return; moving = v; draw(); effects(); },
+    setLook(next = {}, o = {}) {
+      const changed = JSON.stringify(next) !== JSON.stringify(look);
+      look = { ...next };
+      for (const k of Object.keys(look)) if (!accById(look[k])) delete look[k];
+      for (const k of Object.keys(look)) preloadAcc(look[k]);
+      if (id) draw();
+      if (changed && o.pop) pop();
+    },
     get id() { return id; },
     destroy() { alive = false; clearInterval(turnT); clearInterval(sparkT); root.remove(); },
   };
