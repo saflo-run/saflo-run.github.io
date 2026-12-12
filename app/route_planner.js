@@ -372,6 +372,7 @@ window.RoutePlanner = (() => {
     S.app.screen = "plan";                             // 지도 누르기가 지역 선택으로 넘어가지 않게
     S.el.hidden = false; S.app.planning = true; S.app.picking = true;   // picking: 지도 움직여도 지역이 바뀌지 않게
     S.map.setLayoutProperty("rp-line", "visibility", "visible");
+    S.map.getLayer("rp-walk") && S.map.setLayoutProperty("rp-walk", "visibility", "visible");
     S.map.setLayoutProperty("rp-glow", "visibility", "visible");
     for (const k of ["from", "to"]) marker(k);
     pad();
@@ -381,6 +382,7 @@ window.RoutePlanner = (() => {
     startPick(null);
     S.el.hidden = true; S.app.planning = false; S.app.picking = false;
     S.map.setLayoutProperty("rp-line", "visibility", "none");
+    S.map.getLayer("rp-walk") && S.map.setLayoutProperty("rp-walk", "visibility", "none");
     S.map.setLayoutProperty("rp-glow", "visibility", "none");
     for (const k of ["from", "to"]) if (S.mk[k]) { S.mk[k].remove(); S.mk[k] = null; }
     if (!keepHome) { S.api.show("home"); S.map.easeTo({ pitch: 45, duration: 600 }); }
@@ -404,9 +406,13 @@ window.RoutePlanner = (() => {
     map.addSource("rp-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     map.addLayer({ id: "rp-glow", type: "line", source: "rp-route", layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
       paint: { "line-color": LIME, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 8, 16, 18], "line-blur": 6, "line-opacity": .35 } });
-    map.addLayer({ id: "rp-line", type: "line", source: "rp-route", layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
-      paint: { "line-color": ["match", ["get", "kind"], "walk", "#ffffff", LIME], "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7],
-               "line-dasharray": ["match", ["get", "kind"], "walk", ["literal", [1.5, 1]], ["literal", [1, 0]]] } });
+    // 걷는 구간(점선)과 달리는 구간(실선)을 따로 그림: MapLibre 4는 선 모양(dasharray)을 데이터마다 다르게 못 줌
+    map.addLayer({ id: "rp-line", type: "line", source: "rp-route", filter: ["!=", ["get", "kind"], "walk"],
+      layout: { "line-cap": "round", "line-join": "round", visibility: "none" },
+      paint: { "line-color": LIME, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7] } });
+    map.addLayer({ id: "rp-walk", type: "line", source: "rp-route", filter: ["==", ["get", "kind"], "walk"],
+      layout: { "line-join": "round", visibility: "none" },
+      paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7], "line-dasharray": [1.5, 1] } });
     map.on("click", onMapClick);
     window.addEventListener("resize", pad);
   }

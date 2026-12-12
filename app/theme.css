@@ -1,0 +1,208 @@
+/* SAFLO 디자인 통일 (담당: 서민영)
+ * 색·글꼴·카드·버튼·아이콘 모양을 한 가지 규칙으로 맞추고, 하단 탭·시작 화면·소개·로딩 모양을 정함
+ * 다른 파일은 고치지 않고 위에 덧씌우는 방식: 이 파일을 빼면 원래 모양으로 돌아감
+ * (조원 파일이 나중에 넣는 스타일보다 우선하도록 선택자 앞에 html 을 붙임)
+ */
+:root {
+  --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 26px;
+  --stroke: rgba(255, 255, 255, .06);
+  --stroke-2: rgba(255, 255, 255, .1);
+  --lime-soft: rgba(200, 242, 91, .14);
+  --shadow-1: 0 8px 24px rgba(0, 0, 0, .35);
+  --shadow-2: 0 16px 44px rgba(0, 0, 0, .5);
+  --tab-h: 62px;
+  --c-toilet: #3ddc97; --c-water: #4dabf7; --c-police: #b197fc; --c-signal: #ff6b6b; --c-aed: #ff4d5e; --c-bell: #ffa94d;
+}
+
+/* ---------- 아이콘 ---------- */
+.ux-i { width: 1em; height: 1em; flex: none; display: inline-block; vertical-align: -.14em;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ux-i.f { fill: currentColor; stroke: none; }
+.ux-i .f { fill: currentColor; stroke: none; }
+
+/* ---------- 공통 카드 줄 ---------- */
+html .row { border: 1px solid var(--stroke); transition: transform .12s ease, background .2s ease, border-color .2s ease; }
+html .row:not(:disabled):active { transform: scale(.985); }
+html .row:not(:disabled):hover { background: #1e2024; }
+html .row .ic { font-size: 22px; color: var(--ink); }
+html .row .ic .ux-i { width: 22px; height: 22px; }
+html .row .ic.lime .ux-i { stroke-width: 2.1; }
+html .row .t b { letter-spacing: -.01em; }
+html .row .go { background: transparent; width: 22px; height: 22px; color: var(--ink-3); font-size: 18px; }
+html .row .go .ux-i { width: 18px; height: 18px; stroke-width: 2; }
+html .row > .qb { order: 2; font-style: normal; min-width: 0; height: 22px; padding: 0 8px; border-radius: 11px; line-height: 22px;
+  background: var(--lime-soft); color: var(--lime); font-size: 11.5px; font-weight: 800; white-space: nowrap; flex: none; }
+html .row > .qb:empty { display: none; }
+html .row > .go, html .row > .sw { order: 3; }
+html .sf-row .ic { background: #2a2346; color: #c9b8ff; }
+html .sf-row[aria-pressed="true"] .ic { background: #b197fc; color: #14101f; }
+html .vc-row[aria-pressed="true"] .ic { background: var(--lime-soft); color: var(--lime); }
+html .sp-row-ic img { width: 40px; height: 40px; object-fit: contain; }
+
+/* 정보창(홈 시트) */
+html #homeSheet { border-top: 1px solid var(--stroke); }
+html #homeSheet .sec h2 { font-size: 16px; font-weight: 800; letter-spacing: -.02em; }
+html .tile { border: 1px solid var(--stroke); }
+html .tile b { letter-spacing: -.03em; }
+html .seg { border: 1px solid var(--stroke); }
+html #legend > span:last-child { display: none; }            /* 이모지 시설 범례 → 위쪽 시설 버튼과 겹쳐서 숨김 */
+html #sheetBody > .sec.ux-gone, html #quickGrid.ux-gone { display: none; }
+
+/* 상단: 로고 · 지역 고르기 · 시설 버튼 */
+html .home-top h1 { display: flex; align-items: center; gap: 9px; }
+html .home-top h1 .ux-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--lime); color: var(--lime-ink);
+  display: grid; place-items: center; flex: none; box-shadow: 0 0 22px rgba(200, 242, 91, .25); }
+html .home-top h1 .ux-mark .ux-i { width: 19px; height: 19px; stroke-width: 2.4; }
+html .pill { border-color: var(--stroke-2); background: rgba(26, 28, 31, .92); }
+html .pill b { font-size: 0; }
+html .pill b::after { content: ""; display: block; width: 9px; height: 9px; border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2);
+  transform: translateY(-3px) rotate(45deg); }
+html .pf-row { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); padding-right: 28px; }
+html .pf-chip { height: 34px; padding: 0 12px 0 10px; border-radius: 17px; display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(26, 28, 31, .9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--stroke-2); }
+html .pf-chip > span { display: inline-flex; font-size: 16px; }
+html .pf-chip[aria-pressed="true"] { border-color: rgba(200, 242, 91, .7); background: rgba(36, 39, 43, .95); }
+html .pf-chip[data-k="toilet"] > span { color: var(--c-toilet); }
+html .pf-chip[data-k="water"] > span { color: var(--c-water); }
+html .pf-chip[data-k="police"] > span { color: var(--c-police); }
+html .pf-chip[data-k="signal"] > span { color: var(--c-signal); }
+html .pf-chip[data-k="aed"] > span { color: var(--c-aed); }
+
+/* 오늘의 추천 코스 카드 (지도 탭) */
+.ux-hero { position: relative; overflow: hidden; border-radius: var(--r-lg); padding: 16px; margin: 4px 0 10px;
+  background: radial-gradient(120% 140% at 100% 0%, rgba(200, 242, 91, .2), transparent 55%), linear-gradient(160deg, #20241c, #191b1e 70%);
+  border: 1px solid rgba(200, 242, 91, .22); }
+.ux-hero .eyebrow { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--lime); letter-spacing: .02em; }
+.ux-hero .eyebrow .ux-i { width: 15px; height: 15px; stroke-width: 2.2; }
+.ux-hero b { display: block; margin-top: 8px; font-size: 19px; font-weight: 800; letter-spacing: -.03em; line-height: 1.3; }
+.ux-hero small { display: block; margin-top: 4px; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.ux-hero .acts { display: flex; gap: 8px; margin-top: 14px; }
+.ux-btn { height: 46px; padding: 0 16px; border-radius: 14px; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center;
+  justify-content: center; gap: 7px; background: var(--card-2); color: var(--ink); transition: transform .12s, filter .2s; }
+.ux-btn .ux-i { width: 18px; height: 18px; stroke-width: 2.1; }
+.ux-btn:active { transform: scale(.97); }
+.ux-btn.primary { flex: 1; background: var(--lime); color: var(--lime-ink); box-shadow: 0 6px 20px rgba(200, 242, 91, .22); }
+.ux-btn:disabled { opacity: .45; box-shadow: none; }
+.ux-route { position: absolute; right: -8px; top: 6px; width: 118px; height: 84px; opacity: .55; pointer-events: none; }
+
+/* 탭마다 머리글 */
+.ux-pane { display: none; }
+.ux-pane.on { display: block; animation: uxIn .22s ease both; }
+@keyframes uxIn { from { opacity: 0; transform: translateY(6px); } }
+.ux-head { margin: 2px 2px 14px; }
+.ux-head h2 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.03em; }
+.ux-head p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.ux-label { margin: 16px 2px 8px; font-size: 12px; font-weight: 800; color: var(--ink-3); letter-spacing: .04em; }
+.ux-wallet { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-lg); margin-bottom: 10px;
+  background: linear-gradient(135deg, #2a2f1d, #1b1d20 75%); border: 1px solid rgba(200, 242, 91, .2); width: 100%; text-align: left; }
+.ux-wallet .coin { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #f5c542; color: #3a2c00; flex: none; }
+.ux-wallet .coin .ux-i { width: 24px; height: 24px; stroke-width: 2; }
+.ux-wallet .tx { flex: 1; min-width: 0; }
+.ux-wallet .tx small { display: block; font-size: 12px; }
+.ux-wallet .tx b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ux-wallet .go { font-size: 13px; font-weight: 800; color: var(--lime); display: inline-flex; align-items: center; gap: 2px; }
+.ux-wallet .go .ux-i { width: 16px; height: 16px; stroke-width: 2.2; }
+
+/* 미션 상자 */
+html .sf-missions { background: var(--card); border: 1px solid var(--stroke); border-radius: 18px; color: var(--ink); }
+html .sf-missions summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+html .sf-missions summary::-webkit-details-marker { display: none; }
+html .sf-missions summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border-right: 2px solid var(--ink-3);
+  border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); transition: transform .2s; }
+html .sf-missions[open] summary::after { transform: rotate(225deg); }
+html .sf-missions summary .ux-i { color: #f5c542; width: 20px; height: 20px; }
+
+/* ---------- 하단 탭 ---------- */
+html #homeSheet { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tab-h) + 10px); }
+.ux-tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-width: 560px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(4, 1fr); height: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+  padding: 0 6px env(safe-area-inset-bottom, 0px); background: rgba(14, 15, 17, .94);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--stroke); }
+.ux-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--ink-3); font-size: 11px; font-weight: 700; letter-spacing: -.01em; }
+.ux-tabs .tic { width: 52px; height: 30px; border-radius: 15px; display: grid; place-items: center; transition: background .2s, color .2s; }
+.ux-tabs .tic .ux-i { width: 22px; height: 22px; }
+.ux-tabs button[aria-selected="true"] { color: var(--lime); }
+.ux-tabs button[aria-selected="true"] .tic { background: var(--lime-soft); }
+.ux-tabs button[aria-selected="true"] .ux-i { stroke-width: 2.1; }
+.ux-tabs .dot { position: absolute; top: 7px; left: calc(50% + 10px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--lime); color: var(--lime-ink); font-size: 10px; font-weight: 800; line-height: 16px; box-shadow: 0 0 0 2px var(--bg); }
+.ux-tabs .dot:empty { display: none; }
+@media (min-width: 820px) {
+  html #homeSheet { padding-bottom: calc(var(--tab-h) + 22px); }
+  .ux-tabs { left: 16px; right: auto; bottom: 16px; width: 400px; margin: 0; height: var(--tab-h); padding: 0 6px;
+    border: 1px solid var(--stroke-2); border-radius: 20px; box-shadow: var(--shadow-2); }
+  html .side-btn { display: none !important; }
+}
+
+/* ---------- 코스·달리기 화면 아이콘 ---------- */
+html .cc .ico { display: flex; align-items: center; height: 18px; font-size: 18px; color: var(--ink-2); }
+html .cc .ico .ux-i { width: 18px; height: 18px; }
+html .cc .ico .ux-i.f { color: var(--c-toilet); }
+html .ctl .ux-i { width: 20px; height: 20px; }
+html .iconbtn .ux-i { width: 22px; height: 22px; stroke-width: 2.2; }
+html .perm-ic .ux-i { width: 28px; height: 28px; color: var(--lime-ink); stroke-width: 2.2; }
+html .bigbtn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+html .bigbtn .ux-i { width: 20px; height: 20px; stroke-width: 2.1; }
+html .stepline .ux-i { width: 15px; height: 15px; color: var(--lime); }
+html .start { letter-spacing: .08em; }
+
+/* ---------- 알림·로딩 ---------- */
+html .toast { background: rgba(26, 28, 31, .97); color: var(--ink); border: 1px solid rgba(200, 242, 91, .35);
+  box-shadow: var(--shadow-2); border-radius: 16px; padding: 11px 15px; font-size: 13.5px; }
+html .loading { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 10px; font-size: 12px; font-weight: 700; color: var(--ink);
+  background: rgba(26, 28, 31, .95); border: 1px solid var(--stroke-2); box-shadow: var(--shadow-1); }
+html .loading::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(200, 242, 91, .25);
+  border-top-color: var(--lime); animation: uxSpin .8s linear infinite; }
+@keyframes uxSpin { to { transform: rotate(360deg); } }
+
+/* 지도 위 말풍선 */
+html .maplibregl-popup-content { padding: 11px 13px; border: 1px solid var(--stroke-2); box-shadow: var(--shadow-1); line-height: 1.5; border-radius: 14px; }
+
+/* ---------- 시작 화면 ---------- */
+#uxSplash { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #0e0f11;
+  transition: opacity .45s ease, visibility 0s linear .45s; }
+#uxSplash.out { opacity: 0; visibility: hidden; }
+#uxSplash::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 40% at 50% 38%, rgba(200, 242, 91, .13), transparent 70%); }
+.ux-splash-in { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; }
+.ux-logo { width: 84px; height: 84px; border-radius: 26px; background: var(--lime); color: var(--lime-ink); display: grid; place-items: center;
+  box-shadow: 0 0 60px rgba(200, 242, 91, .35); animation: uxRise .7s cubic-bezier(.2, .8, .2, 1) both; }
+.ux-logo .ux-i { width: 50px; height: 50px; stroke-width: 2.2; }
+.ux-logo .ux-i path { stroke-dasharray: 60; stroke-dashoffset: 60; animation: uxDraw 1.1s .25s ease forwards; }
+@keyframes uxDraw { to { stroke-dashoffset: 0; } }
+@keyframes uxRise { from { opacity: 0; transform: translateY(14px) scale(.92); } }
+.ux-word { margin-top: 22px; font-family: var(--font); font-size: 40px; font-weight: 900; letter-spacing: -.045em; color: #f3f4f5;
+  animation: uxRise .7s .1s cubic-bezier(.2, .8, .2, 1) both; }
+.ux-tag { margin-top: 6px; font-size: 14px; color: #9aa0a6; font-weight: 600; animation: uxRise .7s .18s cubic-bezier(.2, .8, .2, 1) both; }
+.ux-bar { margin-top: 34px; width: 132px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.ux-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--lime); animation: uxBar 1.2s ease-in-out infinite; }
+@keyframes uxBar { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+.ux-status { margin-top: 12px; min-height: 18px; font-size: 12px; color: #6b7177; }
+
+/* ---------- 처음 소개 ---------- */
+#uxIntro { position: fixed; inset: 0; z-index: 85; display: flex; flex-direction: column; background: #0e0f11; color: var(--ink);
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 22px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  transition: opacity .35s ease, transform .35s ease; }
+#uxIntro.out { opacity: 0; transform: translateY(16px); pointer-events: none; }
+#uxIntro .skip { align-self: flex-end; height: 36px; padding: 0 12px; border-radius: 18px; color: var(--ink-2); font-weight: 700; font-size: 14px; }
+#uxIntro .track { flex: 1; display: flex; overflow: hidden; touch-action: pan-y; }
+#uxIntro .slide { flex: 0 0 100%; display: flex; flex-direction: column; justify-content: center; max-width: 440px; margin: 0 auto;
+  transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+#uxIntro .art { width: 100%; max-width: 300px; aspect-ratio: 5 / 4; margin: 0 auto 30px; }
+#uxIntro .art svg { width: 100%; height: 100%; display: block; }
+#uxIntro .kicker { font-size: 13px; font-weight: 800; color: var(--lime); letter-spacing: .02em; }
+#uxIntro h2 { margin: 8px 0 10px; font-size: 27px; font-weight: 800; letter-spacing: -.035em; line-height: 1.28; }
+#uxIntro p { margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink-2); word-break: keep-all; }
+#uxIntro h2, .ux-hero b, .ux-hero small, .ux-head p, .ux-tag { word-break: keep-all; }
+#uxIntro .foot { display: flex; align-items: center; gap: 16px; max-width: 440px; width: 100%; margin: 18px auto 0; }
+#uxIntro .dots { display: flex; gap: 6px; }
+#uxIntro .dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--line); transition: width .25s, background .25s; }
+#uxIntro .dots i.on { width: 22px; background: var(--lime); }
+#uxIntro .next { margin-left: auto; min-width: 128px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ux-logo, .ux-word, .ux-tag, .ux-pane.on { animation: none; }
+  .ux-logo .ux-i path { animation: none; stroke-dashoffset: 0; }
+  .ux-bar i, html .loading::before { animation-duration: 2.4s; }
+}
